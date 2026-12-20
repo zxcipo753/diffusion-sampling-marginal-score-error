@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: "Please cite the accompanying manuscript when using the results or verification program."
+title: "Diffusion sampling with marginal score error: polylogarithmic bounds and their limits"
+version: "v1.0.0"
+authors:
+  - given-names: Qian
+    family-names: Peng
+    email: qianpeng@student.unimelb.edu.au
+    orcid: "https://orcid.org/0009-0009-2486-2485"
+  - given-names: Peiwei
+    family-names: Wu
+    orcid: "https://orcid.org/0009-0008-3096-1669"
+contact:
+  - given-names: Qian
+    family-names: Peng
+    email: qianpeng@student.unimelb.edu.au
+preferred-citation:
+  type: unpublished
+  title: "Diffusion sampling with marginal score error: polylogarithmic bounds and their limits"
+  authors:
+    - given-names: Qian
+      family-names: Peng
+      email: qianpeng@student.unimelb.edu.au
+      orcid: "https://orcid.org/0009-0009-2486-2485"
+    - given-names: Peiwei
+      family-names: Wu
+      orcid: "https://orcid.org/0009-0008-3096-1669"
+  year: 2026
+  month: 12
+keywords:
+  - diffusion sampling
+  - marginal score error
+  - query complexity
+  - heat flow
+  - total variation

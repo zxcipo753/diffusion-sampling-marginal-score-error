@@ -1,0 +1,28 @@
+{
+  "title": "Diffusion sampling with marginal score error: polylogarithmic bounds and their limits",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "version": "v1.0.0",
+  "publication_date": "2026-12-20",
+  "language": "eng",
+  "creators": [
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485",
+      "affiliations": []
+    },
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669",
+      "affiliations": []
+    }
+  ],
+  "description": "<p>We study the number of smoothed score evaluations needed for one draw when a fixed field has small full-vector mean-square error under the true noisy marginals. We prove finite-window total variation bounds with explicit endpoint costs for regular heat paths, mixtures of regular components, dominated distributions and products in unknown orthogonal subspaces. For a second moment of order d, uniformly Lipschitz Ornstein–Uhlenbeck scores and inverse-polynomial normalized score error, one query per round suffices to achieve vanishing total variation error in O(log<sup>6</sup>(d)/log log(d)) total calls.</p><p>With exact scores and a single Gaussian, we give an oblivious linear sampler for centered strongly log-concave distributions in absolute Wasserstein distance. We determine the precision dependence of calls and rounds on an oscillatory product class with public frequencies. A separate indistinguishability result gives a sharp per-level score-error risk on a class with zero spectral gap. Smooth dissipative potentials with bounded Hessian can require at least order √(d/log(d)) queries for constant total variation accuracy. At normalized score error d<sup>−C</sup> with C ≥ 1/4, the unrestricted upper bound matches this dimension exponent up to logarithms.</p>",
+  "keywords": [
+    "diffusion sampling",
+    "marginal score error",
+    "query complexity",
+    "heat flow",
+    "total variation"
+  ]
+}
