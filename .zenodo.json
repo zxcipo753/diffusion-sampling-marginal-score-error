@@ -2,8 +2,8 @@
   "title": "Diffusion sampling with marginal score error: polylogarithmic bounds and their limits",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "version": "v1.0.0",
-  "publication_date": "2026-12-20",
+  "version": "2.0.0",
+  "publication_date": "2026-12-22",
   "language": "eng",
   "creators": [
     {
@@ -17,12 +17,15 @@
       "affiliations": []
     }
   ],
-  "description": "<p>We study the number of smoothed score evaluations needed for one draw when a fixed field has small full-vector mean-square error under the true noisy marginals. We prove finite-window total variation bounds with explicit endpoint costs for regular heat paths, mixtures of regular components, dominated distributions and products in unknown orthogonal subspaces. For a second moment of order d, uniformly Lipschitz Ornstein–Uhlenbeck scores and inverse-polynomial normalized score error, one query per round suffices to achieve vanishing total variation error in O(log<sup>6</sup>(d)/log log(d)) total calls.</p><p>With exact scores and a single Gaussian, we give an oblivious linear sampler for centered strongly log-concave distributions in absolute Wasserstein distance. We determine the precision dependence of calls and rounds on an oscillatory product class with public frequencies. A separate indistinguishability result gives a sharp per-level score-error risk on a class with zero spectral gap. Smooth dissipative potentials with bounded Hessian can require at least order √(d/log(d)) queries for constant total variation accuracy. At normalized score error d<sup>−C</sup> with C ≥ 1/4, the unrestricted upper bound matches this dimension exponent up to logarithms.</p>",
+  "description": "<p>How many smoothed score evaluations suffice for one draw when the field has small mean-square error only under the true noisy marginals? Write L = log d. For a second moment of order d and uniformly Lipschitz Ornstein–Uhlenbeck scores, we obtain vanishing total variation error in O(L<sup>7/2</sup>/log L) calls at inverse-polynomial precision. The material derivatives of the score satisfy a root-mean-square bound with factorial exponent 3/2. This exponent is sharp even for mixtures of two one-dimensional Gaussians.</p><p>For centered Gaussians with a public spectrum in [1, κ] and an unknown eigenbasis, the worst case requires order L log κ exact queries for 2 ≤ κ ≤ d<sup>1/4</sup>, allowing arbitrary adaptive queries and output maps. For Gaussians with covariance at least the identity and second moment at most 2d, the fixed-accuracy cost is Θ(L<sup>2</sup>) even with normalized marginal error ε ≤ L<sup>−8</sup>. The minimax risk over arbitrary finite budgets is Θ(min{1, ε√L}).</p><p>On a family of product laws, stable scalar approximation of a prescribed flow endpoint takes Θ(L<sup>5/2</sup>) exact velocity observations. For sampling with a positive error allowance, scalar updates from one Gaussian vector with bounded response coefficients require Ω(L<sup>7/3</sup>) calls. The optimal exponent for unrestricted sampling on the regular class remains open.</p><p>Without a lower scale, the supremum total variation loss is one at every finite cap, even with exact answers. At known smoothing of standard deviation 1/d on a cube the lower bound is Ω(√(dL) + dL<sup>2</sup>ε<sup>2</sup>). For dissipative potentials with bounded clean Hessian, the lower bound Ω(√(d/L) + dε<sup>2</sup>) matches the upper bound up to logarithms at inverse-polynomial precision. We also give finite-window guarantees for mixtures and products in unknown orthogonal subspaces.</p><p><strong>Lean 4 formalization:</strong> The release includes the companion archive <code>DiffusionSamplingLean_4K.tar.gz</code> (Lean 4.35.0 and Mathlib; 13 source modules, 7,877 lines, 164 audited headline declarations, 22 native <code>rfl</code> specification-gate locks, 0 <code>sorry</code>, 0 custom axioms, 0 <code>native_decide</code>, standard axioms <code>[propext, Classical.choice, Quot.sound]</code>), independently verified across four kernels (<code>lake --wfail build</code> with 0 warnings, <code>leanchecker</code>, <code>leanchecker-paranoid</code>, and Rust <code>nanoda_bin</code> checking 52,243 declarations with 0 errors), covering the algebraic, combinatorial, analytic, and finite-probability engines of all main theorems while scoping continuous-time SDE/ODE measurability, Haar deferred revelation, elliptic Sobolev regularity, Markov-chain KL telescoping, and Schatten/Khintchine tensor steps to the manuscript's analytic proofs and <code>verify.py</code>.</p>",
   "keywords": [
     "diffusion sampling",
     "marginal score error",
     "query complexity",
     "heat flow",
-    "total variation"
+    "total variation",
+    "Gaussian sampling",
+    "rational approximation",
+    "probability flow"
   ]
 }

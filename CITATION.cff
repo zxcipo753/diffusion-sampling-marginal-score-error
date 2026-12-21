@@ -1,7 +1,9 @@
 cff-version: 1.2.0
 message: "Please cite the accompanying manuscript when using the results or verification program."
 title: "Diffusion sampling with marginal score error: polylogarithmic bounds and their limits"
-version: "v1.0.0"
+version: "2.0.0"
+date-released: "2026-12-22"
+repository-code: "https://github.com/zxcipo753/diffusion-sampling-marginal-score-error"
 authors:
   - given-names: Qian
     family-names: Peng
@@ -27,9 +29,14 @@ preferred-citation:
       orcid: "https://orcid.org/0009-0008-3096-1669"
   year: 2026
   month: 12
+  url: "https://github.com/zxcipo753/diffusion-sampling-marginal-score-error"
+  version: "2.0.0"
 keywords:
   - diffusion sampling
   - marginal score error
   - query complexity
   - heat flow
   - total variation
+  - Gaussian sampling
+  - rational approximation
+  - probability flow

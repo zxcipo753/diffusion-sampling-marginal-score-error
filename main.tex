@@ -18,7 +18,6 @@ their limits}]{hyperref}
 \newcommand{\R}{\mathbb R}
 \newcommand{\eps}{\epsilon}
 \newcommand{\matH}{\mathcal H}
-\newcommand{\Heat}{\mathcal C}
 \newcommand{\ind}{\mathbf{1}}
 \newcommand{\dd}{\,\mathrm{d}}
 \setlength{\emergencystretch}{2em}
@@ -28,92 +27,2645 @@ their limits}]{hyperref}
 \setlength{\parskip}{1.5pt plus .5pt}
 \title{\bfseries\LARGE Diffusion sampling with marginal score error\\[3pt]
 \Large Polylogarithmic bounds and their limits}
-\author{Qian Peng\thanks{Corresponding author. \href{mailto:qianpeng@student.unimelb.edu.au}{qianpeng@student.unimelb.edu.au}.}
+\author{Qian Peng\thanks{Corresponding author.
+\href{mailto:qianpeng@student.unimelb.edu.au}{qianpeng@student.unimelb.edu.au}.}
 \and Peiwei Wu}
-\date{December 20, 2026}
+\date{December 20, 2026; expanded December 22, 2026}
+\numberwithin{equation}{section}
+\newcommand{\calR}{\mathcal R}
+\newcommand{\out}{\mathrm{o}}
+\newcommand{\listcon}{\mathbin{\diamond}}
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{2}
 \begin{document}
 \maketitle
 \begin{abstract}
-How many evaluations of approximate smoothed scores suffice for one
-draw? We assume a fixed field with full-vector mean-square error
-controlled under each true noisy marginal. Given a second-moment
-bound $O(d)$ and a uniform constant bound on the Lipschitz constants
-of the Ornstein--Uhlenbeck scores, normalized error $d^{-C}$ at every
-level for fixed $C>0$ permits vanishing total variation error in
-$O(\log^6 d/\log\log d)$ total calls. This answers Zou's fixed-width
-question at width one. For polynomially many components satisfying
-the same bounds individually the power becomes ten, using only the
-mixture score. We give finite-window bounds with explicit endpoint
-costs and extensions to dominated laws and unknown low-dimensional
-blocks. For centered laws proportional to $e^{-V}$ with
-$I\preceq\nabla^2V\preceq\kappa I$, one Gaussian and oblivious linear
-updates with exact smoothed scores give absolute $W_2$ error $\delta$
-in $O(\log^5(ed/\delta))$ calls.
-On oscillatory products with public frequencies both calls and
-polynomial-width rounds have order $\log^2 d/\log(1/\epsilon)$
-for constant total variation error when
-$d^{-C}\le\epsilon\le(\log d)^{-8}$. A bounded original log-Hessian
-and radial dissipativity alone allow a lower bound of
-$\Omega(\sqrt{d/\log d})$ calls even at constant total variation error.
+How many evaluations of a smoothed score suffice for one draw if
+the error is small only under the true noisy marginals? Write
+$L=\log d$. For second moment $O(d)$ and uniformly Lipschitz
+Ornstein--Uhlenbeck scores, inverse-polynomial normalized error permits
+vanishing total variation error in $O(L^{7/2}/\log L)$ calls. The key
+estimate bounds the $n$th material derivative of the heat score in
+local root mean square by $\sqrt d\,K^n(n!)^{3/2}$. The factorial
+exponent is sharp even in one dimension. For Gaussians with covariance
+at least $I$ and second moment at most $2d$, the minimax cost at
+fixed accuracy is $\Theta(L^2)$. The converse allows adaptive exact
+queries and arbitrary output maps. For $2\le\kappa\le d^{1/4}$ the exact-score lower
+bound is $\Omega(\log\kappa\,L)$ even with a public spectrum in
+$[1,\kappa]$. Allowing arbitrary finite budgets, the Gaussian risk is
+$\Theta(\min\{1,\epsilon\sqrt L\})$. Our quadratic-logarithmic
+algorithm attains this order at inverse-polynomial precision. On a product family,
+stable scalar approximation of a
+specified flow endpoint takes $\Theta(L^{5/2})$ exact trajectory
+observations. A separate $L^{7/3}$ lower bound applies to scalar
+updates from one Gaussian vector with bounded response coefficients and positive allowed error.
+Without a lower scale, even pointwise exact scores leave supremum
+total variation risk one at every finite budget. With known
+smoothing of standard deviation $1/d$ on a cube we prove a necessary
+cost of order $\sqrt{dL}+dL^2\epsilon^2$ for fixed accuracy and
+inverse-polynomial allowance.
 \end{abstract}
 
-\section{How much does the heat path tell us?}
+\section{The cost of one draw}\label{sec:overview}
 
-An approximate score is usually evaluated on noisy data when its error
-is measured. A sampler evaluates it at a point computed from earlier
-answers. Even translating a Gaussian by a short vector gives an
-unbounded likelihood ratio. Thus an error of finite variance on the
-first distribution can have infinite variance on the second. A second
-difficulty is geometric. An equal mixture of unit Gaussians centered
-at $\pm v$ has log-Hessian $-I+vv^\top$ at the origin. The
-components can each have a regular heat path even when the mixture
-has large curvature.
+A score estimator is tested on noisy data. A sampler evaluates it at
+points computed from previous replies. Even a short translation of
+a Gaussian produces an unbounded likelihood ratio, so finite mean
+square error in the first experiment can become infinite in the second.
+This issue persists for a Gaussian target itself. Its score is affine,
+but the field supplied to the sampler can be an arbitrary measurable
+perturbation. How expensive is it to keep the queries in regions where
+the error guarantee is useful?
 
-We study one unconditional draw from a target on $\R^d$. Our first result removes every fixed
-positive power of dimension from the \emph{total} number of approximate
-score evaluations on several classes. It uses a high-order integration
-rule whose inputs have controlled marginal likelihood on a common
-event. To handle mixtures, we charge large derivatives to the overlap
-of pairs of components. The sampler never identifies a component.
+We study the total number of vector evaluations for one sample from the
+original law. For a regular heat path we bound this cost by combining
+an estimate along the true flow with a comparison stopped at the first
+large likelihood ratio. For Gaussians we can go further. Plane rotations preserve
+the correct query marginals, and a hidden
+eigenbasis forces even an adaptive sampler to pay the cost of rational
+approximation. Table~\ref{tab:main} separates the resulting bounds
+from the costs of approximating a particular coupling.
 
-\subsection{Model and finite-window theorem}\label{sec:model}
-\noindent\begin{minipage}{\linewidth}
-\hrule\smallskip
-\textbf{Marginal oracle and public data.}
-Let $d,k,J\ge1$ be integers, $B\ge2$, $0<\delta\le1/4$,
-$0<t_-<t_+=2^Jt_-$, and $M\ge\E_P|X|^2$.
-For $r>0$ write
+\clearpage
+\subsection{Experiment and public data}\label{sec:oracle}
+
+For $X\sim P$ in $\R^d$ put $P_t=P*N(0,2tI)$, let $p_t$ be its density,
+and write $s_t=\nabla\log p_t$. A query at $(y,t)\in\R^d\times(0,\infty)$
+returns the full vector $\widehat s_t(y)$ of a fixed jointly Borel
+$\R^d$-valued field. On every promised level we require
+\begin{equation}\label{eq:oracle}
+ e(t)^2=2t\,\E_{P_t}|\widehat s_t-s_t|^2\le\epsilon^2 .
+\end{equation}
+The norm is Euclidean, summed over coordinates before averaging.
+The allowance $\epsilon$ is a public upper bound. It need not be
+attained. No gradient structure or consistency across levels is assumed.
+Pointwise exact access means $\widehat s_t(y)=s_t(y)$ everywhere.
+A zero allowance in \eqref{eq:oracle} still permits errors on null sets.
+A variance $v$ always corresponds to heat time $v/2$.
+
+There is no initial sample from $P$. A private seed independent of
+the instance can generate continuous random variables exactly. Query,
+stopping and output maps are measurable functions of this seed and
+the history, defined also off the realized support. Computation between
+queries and real arithmetic are free. A cap counts all queries on
+every execution, including preprocessing. Parallel queries in a round
+are chosen before any reply in that round. The maximum batch size is
+the width. Our sequential caps are attainable at width one.
+Public information consists of the dimension, tolerance, applicable
+promise and bounds on its parameters, including a window if specified.
+Hard instances share the same public bounds. Neither the actual
+moment nor the realized error is supplied.
+
+For a fixed instance the loss is
+$\TV(\operatorname{Law}(\widehat X),P)=\sup_E|\Pr(\widehat X\in E)-P(E)|$,
+averaging the seed. The minimax risk at a cap is the infimum over
+such algorithms of the supremum over targets and legal fields. The
+call complexity is the least cap achieving the stated worst-case loss,
+or infinity if none suffices. Larger allowed error enlarges the class
+of legal fields. It can only increase the required cap at fixed output
+accuracy. We use natural logarithms unless marked otherwise, write
+$L=\log d$, and use $K,c$ for positive constants that may change
+between displays. RMS denotes root mean square.
+
+\subsection{Main results}
+
+Call $P$ regular on a heat window if $t\|\nabla s_t(y)\|_{\op}\le B$
+there for all $y$. For clean-target conclusions let $\mathcal U_d(B_1)$
+consist of laws with $\E|X|^2\le2d$ whose Ornstein--Uhlenbeck (OU)
+observations $e^{-b}X+\sqrt{1-e^{-2b}}Z$ have score Jacobian norm at
+most $B_1$ for every $b>0$ and every point, with $Z$ independent
+standard Gaussian. Write $q_*(d)$ for the least worst-run cap on
+$\mathcal U_d(B_1)$ at TV $1/10$ with all levels available, fixed
+$B_1\ge1$, $C>0$ and allowance $d^{-C}$.
+
+\begin{table}[ht]
+\centering
+\caption{Costs for large $d$ at allowance $d^{-C}$ with fixed $C>0$.
+Sampling rows use TV $1/10$. The last row counts observations on a
+given path. The OU bounds leave a gap.}
+\label{tab:main}
+\smallskip\small
+\renewcommand{\arraystretch}{1.16}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+Experiment & Necessary & Sufficient\\
+\midrule
+OU class $\mathcal U_d(B_1)$ & $\Omega(L^2)$ & $O(L^{7/2}/\log L)$\\
+Gaussian class $\mathcal G_d$ & $\Omega(L^2)$ & $O(L^2)$\\
+Dissipativity and a bounded clean Hessian
+ & $\Omega(\sqrt{d/L}+d\epsilon^2)$ & $\widetilde O(\sqrt d+d\epsilon^2)$\\
+Cube with known smoothing $\gamma=1/d$ & $\Omega(\sqrt{dL}+dL^2\epsilon^2)$ & ---\\
+One start, bounded coefficients in \eqref{eq:elimination}
+ & $\Omega(L^{7/3})$ & ---\\
+\midrule
+Stable endpoint formula \eqref{eq:representation} on one family
+ & $\Omega(L^{5/2})$ & $O(L^{5/2})$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\clearpage
+\begin{theorem}[A regular window]\label{thm:regular}
+Fix $A,B,C>0$. Let $0<t_-<t_+=2^Jt_-$ for an integer
+$1\le J\le A L$. Suppose the window $[t_-/2,4t_+]$ is regular
+with bound $B$ and satisfies \eqref{eq:oracle} with
+$0\le\epsilon\le d^{-C}$. For all sufficiently large $d$,
+$O_{A,B,C}(J L^{5/2}/\log L)$ calls suffice to achieve
+\begin{equation}\label{eq:regular}
+ \TV(\operatorname{Law}(\widehat X),P)
+ \le\sqrt{M/(8t_+)}+\TV(P,P_{t_-})
+       +O_{A,B,C}\big(\sqrt J\,\epsilon+d^{-A}\big)
+\end{equation}
+for any $M\ge\E|X|^2$. The fixed-window sampler need not know $M$.
+\end{theorem}
+
+The octave allowance and numerical exponent may be chosen separately
+by increasing $A$. For a nondyadic window round the number of octaves
+up. The last lower endpoint is at most the original $t_+$, and all
+queries on $[a,2a]$ use only $[a/2,4a]$. The initialization cost
+decreases. The smoothing term matters even for a point mass, which
+is regular on every window. With a known moment bound $O(d)$ and a
+fixed OU bound we choose endpoints in Section~\ref{sec:stepnew}
+to obtain $O_{B_1,C}(d^{-C}\sqrt L)$ TV at $\epsilon=d^{-C}$.
+Corollary~\ref{cor:trade} treats errors up to $L^{-8}$.
+
+\begin{theorem}[A public spectrum]\label{thm:adaptive}
+For all sufficiently large $d$ and every $2\le\kappa\le d^{1/4}$
+there is a public covariance spectrum in $[1,\kappa]$ of trace at
+most $2d$ such that finding one sample from the centered Gaussian
+of unknown orientation to TV $1/3$ requires
+$\Omega(\log\kappa\,\log d)$ pointwise exact score queries.
+Below a sufficiently small absolute multiple of this cap the
+worst-case loss tends to one, uniformly in the stated range.
+The matching $O_A(\log\kappa\,\log d)$ cap with exact answers
+achieves TV $d^{-A}$ for every fixed $A>0$ on all centered Gaussians
+with covariance spectrum in this interval. Both conclusions rescale
+to precision spectrum in $[1,\kappa]$ without the OU normalization.
+\end{theorem}
+
+\begin{theorem}[Gaussian calls and risk]\label{thm:gaussian}
+Let $\mathcal G_d$ consist of $N(b,\Sigma)$ with $\Sigma\succeq I$
+and $|b|^2+\operatorname{tr}\Sigma\le2d$. For fixed $A>0$, all
+sufficiently large $d$ and $0\le\epsilon\le L^{-8}$ in
+\eqref{eq:oracle} at every level, $O_A(L^2)$ calls give TV
+$O_A(d^{-A}+\epsilon\sqrt L)$. In this range the minimax cap at TV
+$1/10$ is $\Theta(L^2)$ with absolute constants, including for
+pointwise exact scores. For every $0<\epsilon\le1$ the worst-case
+loss is at least $c\min(1,\epsilon\sqrt L)$ even with access to the
+entire field. Thus $O_C(L^2)$ calls attain the minimax risk up to
+constant factors for $d^{-C}\le\epsilon\le L^{-8}$, for fixed $C>0$.
+\end{theorem}
+
+The lower bound on calls uses centered targets. The risk lower bound uses
+unknown means. Proposition~\ref{prop:risk} separates the risk with
+an arbitrary finite budget from the cost of attaining it.
+Since $\mathcal G_d\subseteq\mathcal U_d(1)$, these theorems give
 \[
- \mu_r=P*N(0,2rI),\qquad s_r=\nabla\log\mu_r,\qquad
- e(r)^2=2r\int|\widehat s_r-s_r|^2\,d\mu_r .
+ cL^2\le q_*(d)\le K_{B_1,C}L^{7/2}/\log L.
 \]
-A call at $(y,r)$ returns the full vector $\widehat s_r(y)$ of a fixed,
-finite-valued field. Under the per-level promise $e(r)\le\epsilon$,
-the root mean square (RMS) bound is $\epsilon/\sqrt{2r}$ in Euclidean
-norm. A coordinatewise bound of this size would allow an extra
-$\sqrt d$. Spatial Borel measurability suffices for finitely many
-possible levels. For queries using a continuum of levels assume joint
-Borel measurability. Decisions are measurable. No gradient structure
-or consistency across levels is required.
+The lower bound already holds for pointwise exact scores by
+Theorem~\ref{thm:adaptive}. The slack in the moment bound is relevant. If $B_1=1$
+and the bound
+were $d$, each OU observation $Y$ with score $s$ would have
+$\E|Y|^2\le d$ and $\E|s(Y)|^2\le d$. Integration by parts gives
+$\E[Y\cdot s(Y)]=-d$, hence $\E|Y+s(Y)|^2=0$. This forces a standard
+Gaussian observation, and then a standard Gaussian target by
+characteristic functions.
 
-The dimension, accuracy, window, applicable structural promise and
-bounds on its parameters are public. The integer order $m$ is chosen
-below from these data. No initial target sample is available.
-Arithmetic on reals, computation between calls and independent
-randomness are free. Caps apply on every execution, including
-preprocessing. In one round all locations and levels are fixed before
-any reply. Width is the largest batch. The error is
-$\TV(\mathcal L(\widehat X),P)=\sup_A|\Pr(\widehat X\in A)-P(A)|$
-for each fixed target and oracle, averaging the sampler's randomness.
-\smallskip\hrule
-\end{minipage}
+\paragraph{Which costs are intrinsic?}
+Theorems~\ref{thm:gev} and~\ref{thm:sharp} identify the optimal
+uniform factorial exponent $3/2$ for material derivatives in local
+units. This permits $O(\sqrt L)$ steps per octave, each using
+$O(L^2/\log L)$ earlier velocity observations with a constant number
+of probes per observation. Sharpness of the derivative bound does
+not imply optimality of this discretization.
+Theorem~\ref{thm:traj} isolates the cost of representing the endpoint
+on a specified trajectory by a scalar formula with polynomially bounded
+coefficient sum. On one family, even Euclidean error $d^{1/20}$
+requires $\Omega(L^{5/2})$ observations with high probability, and
+$O(L^{5/2})$ suffice for $o(1)$ RMS error. Exactness concerns access
+to the trajectory. Theorem~\ref{thm:linear} concerns TV itself, but
+assumes a single starting vector, positive allowed error and bounded
+coefficients after the elimination in \eqref{eq:elimination}. Neither argument
+gives a superquadratic lower bound for $q_*(d)$.
 
-\smallskip
-This is a query model. It includes neither a bound on bit complexity
-nor a guarantee on learning or evaluating a score. The exact linear
-model of Section~\ref{sec:span} uses different information and metric.
-The lower bounds allow all positive levels and the per-level promise.
+\paragraph{Beyond regular paths.}
+Theorems~\ref{thm:no} and~\ref{thm:cutoff} distinguish unknown
+arbitrarily small scales from specified smoothing and smooth clean
+potentials. In the last class the lower bounds and
+Theorem~\ref{thm:general} give the dimension exponent
+$\max\{1/2,1-2C\}$ at $\epsilon=d^{-C}$ for all fixed $C>0$.
+Sections~\ref{sec:families}--\ref{sec:ends} give additional
+finite-window guarantees, including for mixtures when only the
+mixture score is available. Sections~\ref{sec:span}--\ref{sec:hard}
+study exact scalar spans in Wasserstein distance, products with
+public frequencies, and parallel lower bounds.
 
+\subsection{Related work}
+
+Zou \cite[Table 1 and Theorem 4]{zou} obtains depth
+$O(d^{1/(2k)}\log^2 d)$ at width $O(k^2d^k\log^2 d)$ for each fixed
+order $k$. His question about subpolynomial depth at one fixed
+polynomial width has an affirmative answer at width one by
+Theorem~\ref{thm:regular}. We use his split transition, spatial
+estimates and weighted divergence identities. Chen et al.\
+\cite[Algorithm 4.1, Definition 4.2 and Appendix D]{upper} estimate
+a probability-flow correction by progressive extrapolation and
+noisy observations, using local analyticity at regular points.
+Here a short heat average treats a divergence as a Gaussian
+contraction. The opposite signs in two commutators remove the
+highest derivative in the source term. This gives an estimate uniform
+in the order with a single factor $\sqrt d$.
+
+Gatmiry, Chen and Salim \cite[Lemma 3.3]{gcs} bound derivatives along
+the ideal reverse flow in a coordinate moment norm for a bounded-radius
+signal plus noise. At fixed radius, noise and moment order, their
+display allows growth $K^k k^{2k}$. Their sampling theorem imposes
+additional conditions on the estimator. X.~Wang and Z.~Wang
+\cite[Theorem 3.13 and Corollary 4.7]{ww} obtain pointwise material
+derivative estimates with order-dependent constants for compactly
+supported data with cap-mass doubling, and analyze fixed-order
+early stopping. Becker et al.\ \cite[Theorem 5.1 and Proposition L.7]{becker}
+give a holomorphic strip depending on dimension and seed radius
+for smoothed strongly log-concave targets and an example of terminal
+nonanalyticity. Our sharpness example varies with the derivative
+order and concerns a uniform Euclidean RMS estimate at positive
+interior time.
+
+For exact Gaussian scores, Liu \cite[Theorem 1]{liu} gives resolvent
+algorithms including an unknown-mean extension. The finite-message
+converses there do not cover unrestricted real vector replies.
+Becker et al.\ \cite[Definition 2.3 and Theorem 4.4]{becker}
+determine the TV complexity $\Theta(\log\kappa\log(\sqrt d/\delta))$
+at small tolerance $\delta$ for predetermined scalar score spans.
+Theorem~\ref{thm:adaptive} allows arbitrary inputs, stopping and
+nonlinear postprocessing with an exact oracle. It extends the
+hidden-basis method for matrix products
+\cite{chewi,jets,zhou} to adaptively chosen poles. In the other
+direction, the four-probe rotations in Section~\ref{sec:rot} tolerate
+marginal corruption even though a score on an arbitrary vector can
+be unreliable.
+
+For general smoothed distributions, Xun and Price \cite{xp},
+Kou and Wang \cite{kw}, and Chen et al.\ \cite{lower} give
+query or parallel obstructions. Wang and Zhang
+\cite[Theorem 2.1]{wang} determine the complexity up to logarithms
+for forward relative entropy with a weighted grid budget on smoothed
+bounded priors. Section~\ref{sec:nocut} details the overlap of the
+search term with Xun and Price and the roles of the fixed smoothing
+scale, precision and clean curvature. The uniform OU constraint
+excludes the large posterior curvatures permitted by those results.
+
+\clearpage
+\tableofcontents
+\clearpage
+
+\section{Tensor products and Gaussian contractions}\label{sec:tensornew}
+
+The norm of a score Jacobian is an operator norm. Differentiating the
+score produces more slots, and a later contraction may use any subset
+of them as inputs. For example, a bound on a fourth derivative against
+four unit vectors need not control its action on a matrix of Frobenius
+norm one. We track every input--output split. The following two estimates
+will let us distribute a single factor of $\sqrt d$ across an entire
+differentiated expression.
+
+For a matrix $A$ let $s_i(A)$ be its singular values in decreasing order, padded by
+zeros, and $|A|_p=(\sum_i s_i(A)^p)^{1/p}$, with the maximum for $p=\infty$. A split
+of a rank-at-least-two tensor assigns a nonempty proper set of slots to matrix
+inputs and the rest to outputs. For a random tensor define
+\[
+ [U]_{p}=\max_{\sigma}\left(\E |U^\sigma|_p^p\right)^{1/p}.
+\]
+Here $\sigma$ runs over the splits. At infinity use essential suprema and at two
+this is the usual RMS Frobenius norm. In particular the maximum over splits is
+\emph{outside} the expectation.
+
+\subsection{A one-slot product}
+
+\begin{lemma}[One contracted slot]\label{thm:prod}
+Suppose $A*B$ contracts one slot from each tensor, each having rank at least two.
+For $2\le p,p_1,p_2\le\infty$ with $1/p=1/p_1+1/p_2$,
+\begin{equation}\label{eq:split-product}
+ [A*B]_p\le K[A]_{p_1}[B]_{p_2}
+\end{equation}
+with an absolute $K$ independent of all ranks and dimensions.
+\end{lemma}
+
+\begin{proof}
+Fix a split of the result. First argue deterministically. For any two compatible matrices $V,W$ we have
+\[
+ \sum_{i\le k}s_i(VW)^2\le\sum_{i\le k}s_i(V)^2s_i(W)^2 .
+\]
+Indeed maximize $\|E V W\|_F^2$ over output projections $E$ of rank at most $k$.
+Expanding the trace of $V^* E V$ against $WW^*$ in their eigenbases gives the sum of
+products against a doubly stochastic matrix of squared overlaps. Its maximum is
+bounded by the decreasing pairing, by summing over initial level sets of both
+sequences. The first matrix has rank at most $k$ and eigenvalues bounded by
+$s_i(V)^2$ by the subspace extremal characterization. This argument also gives the
+full Frobenius product inequality used below.
+
+Group the exterior inputs and exterior outputs of each factor separately and retain
+the common edge as its own group. Discard empty groups. Each factor has two or three
+groups, as it has at least one slot besides the common edge. For each of these
+group-versus-rest matricizations of $A$ take its $i$th singular value, and call the
+maximum $a_i$. Define $b_i$ likewise. In particular each group is a single tensor
+space, even if it comprises many original slots. We prove
+\begin{equation}\label{eq:singular-prefix}
+ \sum_{i\le k}s_i(A*B)^2\le K_0\sum_{i\le k}a_i^2 b_i^2.
+\end{equation}
+As in multilinear singular value decomposition \cite{svd}, for each of the at most
+three groups project off the top $k$ left singular vectors in the flattening with
+that group as rows (or off the whole group if smaller). These projections commute.
+Call the result $A_0$ and write $A_1=A-A_0$. Then
+\[
+ \max_{\rm groups}|A_0^\sigma|_\infty\le a_{k+1},\qquad
+ \|A_1\|_F^2\le3\sum_{i\le k} a_i^2 .
+\]
+The first inequality follows by applying the projection on the row space first, the
+second by the union bound for commuting orthogonal projections. Each flattening of
+$A_0$ also has $i$th singular value at most $a_i$. Use the same construction for
+$B$. The operator norm of $A_0*B_0$ is at most $a_{k+1}b_{k+1}$ by sending inputs
+first through one factor and then the shared slot and remaining inputs through the
+other, carrying unused slots by identities. Put a factor with exterior inputs first
+and one with exterior outputs last. Such an ordering always exists, since the result
+has both types of slots and each factor has an exterior slot. The identities on
+carried slots preserve operator norm, though they could enlarge finite Schatten
+norms.
+
+For $A_1*B$ use the full Frobenius product inequality on the common-edge
+flattenings, since regrouping exterior slots preserves the Frobenius norm. Write
+$v_i$ for the singular values of the common-edge flattening of $A_1$. The bound
+$v_{2i-1}\le2a_i$ follows by subtracting rank-$(i-1)$ approximants of $A$ and $A_0$.
+Thus
+\[
+ \|A_1*B\|_F^2\le\sum_i v_i^2 b_i^2
+ \le 8\sum_{i\le k}a_i^2b_i^2+3b_{k+1}^2\sum_{i\le k}a_i^2.
+\]
+Here the first $k$ terms were paired in twos, and the remaining terms use the total
+squared norm. The same estimate holds for $A_0*B_1$ with roles exchanged. Add these
+two remainders and the low part, using the triangle inequality for the square root
+of the left side of \eqref{eq:singular-prefix}, obtained by maximizing projected Frobenius norms.
+In detail, with $R_k=\sum_{i\le k}a_i^2b_i^2$ we have
+$b_{k+1}^2\sum_{i\le k}a_i^2\le R_k$. Thus each remainder costs at
+most $\sqrt{11 R_k}$, while the low part costs at most
+$\sqrt k\,a_{k+1}b_{k+1}\le\sqrt{R_k}$. Since $(1+2\sqrt{11})^2<64$,
+\eqref{eq:singular-prefix} holds with $K_0=64$.
+
+For decreasing nonnegative lists, initial-sum domination implies domination of sums
+of positive parts above every threshold, by maximizing the initial sum less the
+threshold times its length. Integrating against $r(r-1)t^{r-2}\,dt$ gives domination
+of sums of powers $r>1$, and $r=1$ is immediate. Apply this with $r=p/2$, then use
+scalar H\"older on $a_i b_i$. The norm of each list is at most the $\ell^{p_j}$ sum
+of at most three flattening norms for that factor. Finally use probability H\"older
+and take the maximum over the chosen output split. This proves \eqref{eq:split-product},
+including the operator case by direct composition. The use of at most three groups
+avoids any dependence on the number of original splits.
+\end{proof}
+
+\subsection{A Gaussian contraction}
+
+\begin{lemma}[Gaussian contraction]\label{thm:con}
+Let $Z$ be standard Gaussian independent of a tensor $U$ with one designated slot.
+If contracting $Z$ into that slot leaves at least two slots, then
+\begin{equation}\label{eq:gaussian-contraction}
+ [U Z]_p\le K\sqrt p\,[U]_p,\qquad 2\le p<\infty.
+\end{equation}
+With one remaining slot we just use the equality of squared Frobenius expectations at $p=2$.
+\end{lemma}
+
+\begin{proof}
+This is the Gaussian matrix Khintchine argument, cf.\ \cite[Proposition 2.3]{tropp}.
+We need the estimate at real exponents determined by the derivative orders.
+Condition on $U$, fix the output split, and write the matrix as $\sum Z_i U_i$.
+Dilate each $U_i$ to the symmetric matrix $B_i$ with off-diagonal blocks $U_i,U_i^*$
+and zero diagonal blocks. Put $X=\sum Z_i B_i$. In an eigenbasis of $X$, the
+derivative of $f(X)$ for $f(x)=x|x|^{p-2}$ in direction $B$ has entries
+$f^{[1]}(x_j,x_k)B_{jk}$ with the divided difference, using $f'$ at equality. This
+follows first for monomials by the product rule, then by uniform polynomial
+approximation of the derivative on compact intervals and integration. The divided
+differences are bounded by $(p-1)(|x_j|^{p-2}+|x_k|^{p-2})$ for $p>2$. Gaussian
+integration by parts gives
+\[
+ \E\operatorname{tr}|X|^p
+ =\sum_i\E\operatorname{tr}B_i\,df(X)[B_i]
+ \le 2(p-1)\E\operatorname{tr}\Big(\sum_i B_i^2\Big)|X|^{p-2}.
+\]
+All derivatives used here have polynomial growth. Trace H\"older follows from the
+decreasing pairing just proved and scalar H\"older. Applying it and then expectation
+H\"older proves the bound with $\sqrt{2(p-1)}$ times $(\operatorname{tr}(\sum
+B_i^2)^{p/2})^{1/p}$. The two diagonal blocks of $\sum B_i^2$ correspond to
+adjoining the contracted slot to one side or the other. Since
+$\operatorname{tr}|X|^p=2|\sum Z_i U_i|_p^p$, the two contributions are averaged.
+Integrate over $U$ and use the two corresponding original splits. The case $p=2$
+follows by independence. This proves \eqref{eq:gaussian-contraction}.
+\end{proof}
+
+\section{Time derivatives along the probability flow}\label{sec:heatnew}
+In an octave $[a,2a]$ use $y=x/\sqrt a$, $v=t/a$, and let $q_v$ be the density of $X/\sqrt a+\sqrt{2v}Z$. Write
+\[
+ \begin{gathered}
+ F=\nabla\log q_v,\quad H=\nabla F,\quad T_l=\nabla^l\log q_v,\quad
+ D=\partial_v-F\cdot\nabla,\\
+ \operatorname{div}_q W=\sum_i(\partial_i+F_i)W_{i,\ldots},\qquad
+ \mathcal L=\operatorname{div}_q\nabla .
+ \end{gathered}
+\]
+The true Hessian has norm at most $2B$ on $[1/2,4]$. Evaluate random tensor norms at
+$q_v$ unless indicated otherwise. Constants below can depend on $B$.
+
+\begin{theorem}[Interior material derivatives]\label{thm:gev}
+Uniformly for $3/4\le v\le3$ and integer $n\ge1$,
+\begin{equation}\label{eq:material-rms}
+ \left(\E_{q_v}|D^n F|^2\right)^{1/2}
+          \le \sqrt d\,K^n(n!)^{3/2}.
+\end{equation}
+\end{theorem}
+
+The identity $DF=\operatorname{div}_q H$ presents an apparent loss.
+Moving a derivative through a divergence creates further products.
+Estimating a full spatial derivative for every divergence leads to the
+order $(Kn)^{2n}$, as the direct expansion in Section~\ref{sec:list}
+will show. Heat averaging replaces the outer divergence by one Gaussian
+contraction. A commutator cancellation lets us do this over a time
+interval of length comparable to the reciprocal of the order.
+
+\subsection{The spatial starting bound}
+
+The relevant spatial estimate is a bound on all matrix splits, as in
+\cite{zou,jets}. On $[5/8,3]$ every split of $T_l$ has pointwise operator norm at
+most $K^l l!$ for $l\ge2$. Choose a fixed $0<b<1/8$ with $1/(2b)-2B\ge1$. Given the
+observation at $v$, the conditional law at $v-b$ has negative log density of Hessian
+at least $I$, since the likelihood is a Gaussian of covariance $2bI$.
+
+We give the variance argument for this conditional density $p=e^{-V}$. For
+$L_p=\Delta-\nabla V\cdot\nabla$ and compact smooth $f$, integration by parts and
+differentiation give
+\[
+ \int(L_pf)^2p=\int\big(\|\nabla^2 f\|_F^2+\nabla f^\top\nabla^2 V\nabla f\big)p
+ \ge\int|\nabla f|^2p.
+\]
+The range on such tests is dense in the mean-zero space. Indeed an orthogonal $g\in
+L^2(p)$ satisfies $\Delta(pg)=\operatorname{div}(g\nabla p)$ weakly. For a compact
+smooth cutoff $\xi$, the function $u=\xi pg$ satisfies $\Delta u=\operatorname{div}
+A+D_0$ with $A=\xi g\nabla p+2pg\nabla\xi$ and $D_0=-g\nabla
+p\cdot\nabla\xi-pg\Delta\xi$ in ordinary $L^2$. Mollifying and integrating against
+the mollification of $u$ bounds its gradient norm squared by $\|A\|_2$ times its
+gradient norm plus $\|D_0\|_2\|u\|_2$. Weak compactness gives local weak gradients,
+so $\operatorname{div}(p\nabla g)=0$. Testing with $\xi^2g$ by compact approximation
+gives $\int \xi^2|\nabla g|^2p\le4\int g^2|\nabla\xi|^2p$. Expanding the cutoff with
+gradient $O(1/R)$ shows that $g$ is constant. By density, $|\langle
+h,L_pf\rangle_p|\le\|\nabla h\|_{2,p}\|L_pf\|_{2,p}$ proves $\operatorname{Var}_p
+h\le\int|\nabla h|^2p$. Polynomials are allowed by the Gaussian tails.
+
+For the centered conditional variable $U$, put $M(z)=\E e^{z\cdot U}$ and let $A_j$
+be the derivative of order $j$ of $e^{z\cdot U}/M(z)$ at zero. For $j>0$ it has mean
+zero. Differentiating it in $U$ removes one slot in each of $j$ ways. Applying the
+variance bound to its contraction with a symmetric deterministic tensor $T$ and
+summing gradient coordinates proves inductively
+$\|\langle A_j,T\rangle\|_2\le j!\|T\|_F$. Symmetrization extends this to arbitrary
+$T$. The expectation of the product of normalized exponentials at $z,w$ is
+$M(z+w)/(M(z)M(w))$. Its mixed derivative of orders $i,j>0$ has split norm across
+the two groups at most $i!j!$ by Cauchy--Schwarz. Apart from the constant every term
+uses both variables. In the logarithm, a product of $r$ nonconstant terms costs at
+most
+\[
+ i!j!\binom{i-1}{r-1}\binom{j-1}{r-1}
+\]
+by the two multinomial rules and tensor products of operators on the two sides. The
+sum costs at most $2^{i+j}i!j!$. These mixed derivatives of the logarithm are the
+cumulants of $U$. Differentiating the Gaussian convolution for $\log q_v$ gives the
+same tensors multiplied by $(2b)^{-l}$ at $l=i+j\ge3$. Order two is assumed. This
+proves the spatial bound.
+
+Also $F=-\E[Z\mid Y]/\sqrt{2v}$ for $Y=X/\sqrt a+\sqrt{2v}Z$, so
+$\|F\|_2\le\sqrt{d/(2v)}$. At fixed dimension all fixed-order log derivatives have
+moments of every finite order locally uniformly in positive time, by expressing
+density derivatives divided by density as conditional Hermite polynomials and using
+the log derivative formulas. Time derivatives reduce to spatial ones by the heat
+equation. On our interior interval $F$ grows at most linearly, higher spatial
+derivatives are bounded for fixed dimension and all mixed derivatives in use have
+polynomial growth. For the heat convolutions below, Gaussian kernel decay at a fixed
+positive time gap dominates this polynomial growth. In integrations
+against $q_v$ itself we use the conditional moment estimates, since
+the prior need have only two moments.
+
+\subsection{Propagating a divergence}
+
+For $s<v$ let
+\[
+ \mathcal P_{s,v} W(y)=\frac{e^{(v-s)\Delta}(q_s W)(y)}{q_v(y)}
+ =\E[W(Y_s)\mid Y_s+\sqrt{2(v-s)}Z=y],\qquad Y_s\sim q_s,
+\]
+where $Z$ is fresh. It contracts the split norms by conditional Jensen. Direct
+differentiation of the convolution with respect to $s$ gives
+\begin{equation}\label{eq:propagation}
+ U_v=\mathcal P_{v-h,v}U_{v-h}
+       +\int_{v-h}^v\mathcal P_{s,v}(D-\mathcal L)U_s\,ds.
+\end{equation}
+In fact $D-\mathcal L=\partial_s-\Delta-2F\cdot\nabla$. Integration by parts on
+$q_s\operatorname{div}_q W=\operatorname{div}(q_s W)$ gives
+\begin{equation}\label{eq:propagated-divergence}
+ \mathcal P_{s,v}\operatorname{div}_q W
+ =-\frac{\E[W(Y_s)Z\mid Y_s+\sqrt{2(v-s)}Z]}{\sqrt{2(v-s)}},
+ \qquad
+ [\mathcal P_{s,v}\operatorname{div}_q W]_p
+ \le K\sqrt{\frac p{v-s}}\,[W]_p .
+\end{equation}
+The Gaussian in the unconditioned expectation is independent of the earlier tensor.
+This is essential for \eqref{eq:gaussian-contraction}. For vector output use $p=2$.
+
+\subsection{Commutators at the two ends of a heat interval}
+
+Put $S_m=T_{m+2}$ for $m\ge0$. On a tensor with a designated first slot, $H$ acting
+by left multiplication means replacing just that slot. Define $R_\pm=D\pm H$ on
+these tensors. Differentiation gives
+\begin{equation}\label{eq:commutator}
+ \begin{split}
+ D S_m&=\operatorname{div}_q S_{m+1}+V_m,\\
+ V_m&=\sum_{i=0}^m\ \sum_{|E|=i+1} S_i * S_{m-i},\\
+ D\operatorname{div}_q W&=\operatorname{div}_q R_+ W,\qquad
+ \nabla D U=R_-\nabla U .
+ \end{split}
+\end{equation}
+Here $E$ ranges over subsets of the $m+2$ free slots. Each pair shares one extra
+slot and the exterior slots are restored in order. To check \eqref{eq:commutator},
+differentiate $\partial_v\log q_v=\Delta\log q_v+|F|^2$. Of the two extreme terms
+one cancels transport and one completes the weighted divergence. This also gives
+$DF=\operatorname{div}_q H$. The commutator $[D,\partial_i]=\sum_j H_{ij}\partial_j$
+and $DF=\operatorname{div}_q H$ give the last line.
+
+For $k\ge1$ we therefore have the exact identities
+\begin{equation}\label{eq:mixed-source}
+ \begin{split}
+ D^k S_m&=\operatorname{div}_q R_+^{k-1} S_{m+1}+D^{k-1}V_m,\\
+ (D-\mathcal L)D^k S_m
+ &=\operatorname{div}_q (R_+^k-R_-^k)S_{m+1}+D^k V_m .
+ \end{split}
+\end{equation}
+Use the first identity for the initial term of \eqref{eq:propagation}, the second in its
+integral. The two terms with $D^k S_{m+1}$ cancel inside the integral. For $F$
+itself use $H$ in place of $S_{m+1}$ and omit both $V$ terms.
+
+\subsection{Simultaneous estimate}
+
+Fix an integer $N\ge1$. Give $D^k S_m$ index $r=k+m$, use $p_r=2N/r$ for $1\le r\le N$, $p_0=\infty$, and let
+\[
+ w_r=\frac{r!}{(r+1)^3},\quad W_r=M_0 A_0^r w_r,\quad
+ \tau=(v-5/8)/3,\qquad Z_v=B_0\sqrt{N/\tau}.
+\]
+Here $M_0,A_0,B_0\ge1$ are constants. We prove for $5/8<v\le3$ that
+\begin{equation}\label{eq:simultaneous}
+ [D^k S_m]_{p_r}\le d^{1/p_r} W_r Z_v^k,\qquad k+m=r\le N .
+\end{equation}
+Choose $M_0,A_0$ by the spatial bound for all $k=0$, absorbing the fixed polynomial factor in $m$.
+
+We prove the stronger claim with \emph{any} $2\le p\le p_r$ in place of $p_r$, on
+both sides. For $k=0$ the Frobenius norm of the spatial tensor is at most $\sqrt
+d\,W_m$ by summing over one slot. Every flattening has the same Frobenius norm.
+Interpolation of each singular-value list with its maximum gives $d^{1/p} W_m$,
+including on balanced splits. A rank bound of $d$ for every split would be false.
+
+At a product with indices $r_i$ of sum at most $r$, choose reciprocal exponents at
+least $r_i/(2N)$ of sum $1/p$. This is possible since $1/p\ge r/(2N)$, and each
+chosen reciprocal is at most $1/2$. Then \eqref{eq:split-product} gives precisely $d^{1/p}$ from
+the product. This explains the strengthened induction.
+
+We detail the bookkeeping. All constants denoted $K$ in the next estimates may
+depend on $M_0,A_0$ but are independent of $N,B_0$. Proceed in increasing $r$, and
+for fixed $r$ in increasing $k$. Pairing summands on either side of half the total
+index gives the following two scalar bounds.
+\begin{equation}\label{eq:weights-convolution}
+ \begin{split}
+ \sum_{b=0}^r\binom rb w_b w_{r-b}&\le K w_r,\\
+ \sum_{b=0}^r\binom{r+2}{b+1}w_b w_{r-b}&\le K(r+1) w_r.
+ \end{split}
+\end{equation}
+Indeed after division by $w_r$ the summands are $(r+1)^3/((b+1)^3(r-b+1)^3)$ and
+this times $(r+2)(r+1)/((b+1)(r-b+1))$, respectively.
+
+For $D^l V_m$ put $r'=l+m$. Group by the first index $b=i+j$, where $j$ derivatives
+hit the first factor. The sum of multiplicities is bounded by $\binom{r'+2}{b+1}$ by
+Vandermonde's identity, from $\binom{m+2}{i+1}\binom lj$. Thus the bound at time $s$
+is
+\begin{equation}\label{eq:mixed-product}
+ K(r'+1)d^{1/p} W_{r'} Z_s^l
+\end{equation}
+when all required factors are already controlled. For $l=k-1$ this uses only indices
+below $r$. For $l=k$ the only occurrences of the current unknown are the two types
+$H*D^k S_m$, $D^k S_m*H$, counting their permutations. For a fixed $p$ use that same
+$p$ on the unknown and infinity on $H$. Thus in this case multiply \eqref{eq:mixed-product} by
+$\max(1,X)$, where $X$ is the supremum of the ratio in \eqref{eq:simultaneous} at that $p$ over
+the full interval $5/8<v\le3$. For fixed $d,N,m,k$ the conditional moment bounds are
+uniform on $[5/8,3]$, while $Z_v\ge B_0\sqrt{24N/19}>0$. Thus $X$ is finite before
+we estimate it.
+
+For $R_\pm^l S_u$, a term with $b$ insertions of $H$ has $b$ matrix factors
+$D^{j_i}H$ on the designated slot of $D^{j_0}S_u$, where $\sum_{i=0}^b j_i=l-b$. The
+multiplicity for ordered insertions is bounded by
+\[
+ \binom lb\binom{l-b}{j_0,\dots,j_b}.
+\]
+Choose insertion positions and assign derivatives ignoring the requirement that a
+factor must already exist. This works without interchanging matrix factors. For
+$s'=u+l-b$, the multinomial here is bounded by $\binom{s'}{u+j_0,j_1,\dots,j_b}$ by
+appending $u$ prescribed labels. Iterating the first bound in \eqref{eq:weights-convolution} now
+bounds the part with $b$ insertions by
+\begin{equation}\label{eq:insertion-count}
+ d^{1/p}K^b\binom lb W_{s'} Z_s^{l-b}.
+\end{equation}
+Use this only when the indices are available in the induction. In the difference of
+the two signs, even $b$ cancel and odd $b$ cost twice as much. For $u=m+1$ and
+$l=k-1$, $s'=r-b$. For $l=k$ in the difference, $s'=r+1-b$ with $b\ge1$. All indices
+are at most $r$ and every time order is below $k$. In the first case
+$\binom{k-1}b W_{r-b}/W_r\le(b+1)^3/b!$
+by cancellation of factorials. In the second,
+$\binom kb W_{r+1-b}/W_r\le k b^3/b!$ for $b\ge1$.
+Consequently the two divergence inputs in \eqref{eq:mixed-source} have bounds
+\begin{equation}\label{eq:divergence-inputs}
+ Kd^{1/p} W_r Z_s^{k-1},\qquad
+ K k d^{1/p} W_r Z_s^{k-1},
+\end{equation}
+respectively. The factor $k$ appears only in the integrated term.
+
+Take $h=\tau/(K_1 r)$, with $K_1\ge1$, for $k\ge1$. On $[v-h,v]$ all powers through
+$k$ of $Z_s/Z_v$ are bounded by an absolute constant, since the ratio is at most
+$(1-1/(3K_1r))^{-1/2}$. Substitute \eqref{eq:mixed-source} in \eqref{eq:propagation}, apply \eqref{eq:propagated-divergence},
+\eqref{eq:mixed-product} and \eqref{eq:divergence-inputs}, and divide by $d^{1/p}W_r Z_v^k$. The result is at
+most
+\[
+ K\left[
+ \frac{\sqrt{p/h}}{Z_v}
+ +\frac{r W_{r-1}}{W_r Z_v}
+ +\frac{k\sqrt{p h}}{Z_v}
+ +(r+1)h\max(1,X)
+ \right].
+\]
+Here $r W_{r-1}/W_r\le8$ and $pr\le2N$. The first three terms together cost at most
+$K'(\sqrt{K_1}+1)/B_0$. The last costs at most $2K\max(1,X)/K_1$. Choose $K_1$ first
+and $B_0$ next to make the two coefficients at most $1/4$ each. Taking the supremum
+gives $X\le1$ as required. This closes the induction for every allowed $p$.
+
+Finally use \eqref{eq:propagation} for $D^n F$ with $N=n$, $p=2$, $h=\tau/(K_1 n)$. Its earlier
+divergence input is $R_+^{n-1}H$ and its integrated input is $(R_+^n-R_-^n)H$. Apply
+\eqref{eq:insertion-count} with $u=0$. The first has bound $K\sqrt d\,W_{n-1}Z_s^{n-1}$, the
+second $Kn\sqrt d\,W_{n-1} Z_s^{n-1}$ by the same factorial estimates. There are no
+$V$ terms. Equation \eqref{eq:propagated-divergence} bounds the result by
+\[
+ K\sqrt d\, W_{n-1}Z_v^{n-1}\big(h^{-1/2}+n\sqrt h\big).
+\]
+On $[3/4,3]$, $\tau\ge1/24$. Since $n^n\le e^n n!$, this proves \eqref{eq:material-rms},
+completing the proof of Theorem~\ref{thm:gev}.\qed
+
+\subsection{Sharpness on two Gaussian components}\label{sec:sharp}
+\begin{theorem}[Optimal uniform factorial exponent]\label{thm:sharp}
+For arbitrarily large $n$ there is a one-dimensional mixture of $N(0,1)$ and
+$N(1,1)$ with $\|D^n F\|_{L^2(q_1)}\ge c^n(n!)^{3/2}$. The entire family obeys the
+OU Hessian bound one and second moment at most two.
+\end{theorem}
+
+\begin{proof}
+Give the second component prior odds $e^{-b}$ with $b\ge0$. Let $w=1+2v$,
+$z=(x-1/2)/w-b$ and $g(z)=1/(1+e^{-z})$. Then
+\[
+ F=-(b+z)+(g(z)-1/2)/w,\qquad
+ D=2\partial_w+\left(-\frac{b+z}{w}-\frac{g(z)-1/2}{w^2}\right)\partial_z
+\]
+in the variables $(w,z)$ with $b$ fixed. Each OU observation is a unit-variance
+mixture with center separation at most one. Its log-Hessian is $-1$ plus a
+conditional variance in $[0,1/4]$.
+
+For $n\ge2$, at $w=3$ and fixed $z$, $D^n F$ is a polynomial in $b$ of degree at
+most $n$, with degree-$n$ coefficient $(-1)^n g^{(n)}(z)/3^{n+1}$. Indeed $-b$ is
+killed immediately, and one must use $-b\partial_z/w$ every time to reach degree
+$n$. To see that this coefficient is large, take odd $n$. On the complex disk of
+radius $2\pi$ subtract $1/(z-i\pi)+1/(z+i\pi)$ from $g$. The remainder is analytic
+on a neighborhood of the closed disk because the poles are simple with residue one.
+At zero the two principal terms in the $n$th derivative have equal sign and total
+magnitude $2n!/\pi^{n+1}$. On $|z|\le c_0/n$ along the real axis each changes by at
+most one quarter of its magnitude at zero, by the formula for derivatives of a
+simple pole and a sufficiently small $c_0$. Cauchy's bound on circles of radius
+$3\pi/2$ makes the analytic remainder negligible for large $n$. Thus
+$|g^{(n)}(z)|\ge n!/\pi^{n+1}$ there.
+
+A polynomial with leading coefficient $a$ in degree $n$ has RMS on $[0,R]$ under the
+uniform probability measure at least $|a|R^n/(\sqrt{2n+1}\binom{2n}n)$. On $[0,1]$
+the polynomial $(d/dx)^n(x^n(x-1)^n)/n!$ has leading coefficient $\binom{2n}n$, is
+orthogonal to lower degrees by integration by parts and has squared integral
+$1/(2n+1)$ by one more such computation using $\int_0^1 x^n(1-x)^n
+dx=(n!)^2/(2n+1)!$. Rescale and project.
+
+Average over $0\le b\le\sqrt n$ and integrate over $|z|\le c_0/n$. In this rectangle
+the law of $z$ under the corresponding $q_1$ has density at least $e^{-K n}$ by the
+first Gaussian component and $dx=3\,dz$. Applying the polynomial estimate at each
+$z$ and using Fubini gives an RMS of at least $c^n n! n^{n/2}$ for some $b$. This
+proves the theorem. Products of independent copies give the factor $\sqrt d$ with
+the same constants. The construction is allowed to depend on $n$. It rules out a
+uniform analytic bound along this flow and says nothing about the difficulty of
+drawing a sample when the mixture is known.
+\end{proof}
+
+\section{A causal sampler on a regular heat window}\label{sec:stepnew}
+
+We now prove Theorem~\ref{thm:regular}. In each octave the algorithm
+repeats a deterministic flow prediction followed by an independent
+Gaussian increment. The increment restores the desired marginal in the
+reference process and supplies a density against which to measure the
+prediction error. Each prediction uses earlier values repeatedly.
+Only the first evaluation of a row incurs queries.
+\subsection{Reference kernel and degree}
+
+Write $m=\lceil K_2 L\rceil$, $N_0=\lceil K_3\sqrt m\rceil$, $h=1/N_0$ and $H_0=2h$.
+The scalar $H_0$ below is a duration. Take $N_0$ steps per octave, starting at
+$s=2,2-h,\ldots,1+h$. From $x\sim q_s$ use the reference trajectory
+\[
+ Y(0)=x,\qquad Y'(u)=G(u)=F_{s-u}(Y(u)),\qquad 0\le u\le H_0 .
+\]
+The uniform spatial Lipschitz bound gives a complete invertible flow, by contraction
+of the integral equation on sufficiently short intervals in either direction and
+concatenation. The log Jacobian evolves by $\operatorname{div}F$ and $\partial_u
+q_{s-u}=-\operatorname{div}(q_{s-u}F_{s-u})$. Hence $Y(u)\sim q_{s-u}$. The
+reference step adds independent $N(0,2hI)$ to $Y(H_0)$ to obtain $q_{s-h}$. This
+argument uses just the marginal law of the step.
+
+Since $G^{(n)}(u)=(-1)^n D^n F_{s-u}(Y(u))$, Taylor's integral remainder and
+\eqref{eq:material-rms} give, for the Taylor polynomial $Q_n$ of degree below $n$ at zero,
+\begin{equation}\label{eq:flow-remainder}
+ \sup_{0\le u\le T}\|G(u)-Q_n(u)\|_2
+       \le \sqrt d\,(K\sqrt n\,T)^n,\qquad T\le H_0 .
+\end{equation}
+The norm is over $x$, before taking the supremum. Fix $D_*>A+C+5$ and set
+$\eta=d^{-D_*}$. Choose $D_0\ge3$, then $K_3$ so $2K/K_3\le e^{-D_0}$. At a prefix
+of length $T$ put
+\[
+ z=\log(H_0/T),\qquad n(T)=\left\lceil\frac{m}{1+z/D_0}\right\rceil .
+\]
+The power in \eqref{eq:flow-remainder} is at most $e^{-(D_0+z)n(T)}\le e^{-D_0m}$. Choose $K_2$
+large enough to make $\sqrt d\,e^{-D_0m}\le\eta$ with room for fixed constants. Thus
+a step of order $m^{-1/2}$ suffices, independently of the octave.
+
+\subsection{Stable integration using earlier rows}
+
+The signed weights must have bounded absolute sum because a fixed
+oracle can correlate all the errors. The least-squares construction
+in Section~\ref{sec:prefix} also controls this sum by testing the
+integration functional on the signs of the weights. We give a direct
+finite construction, related to polynomial growth on equispaced nodes
+\cite{cr,aps}. If nodes in $[0,1]$ come within
+$\delta_n=c_*\log(en)/n^2$ of every point, integration of all polynomials of degree
+below $n$ has a representation by node weights of bounded total absolute value, for
+small absolute $c_*>0$.
+
+To prove it, let $S$ be the largest observed modulus of a real polynomial $p$ and
+$M$ its sup norm. For $1\le r\le n$,
+\[
+ \|p^{(r)}\|_\infty\le M(K n^2/r)^r.
+\]
+After mapping to $[-1,1]$, $z^n p((z+1/z)/2)$ is bounded by $M$ on the unit disk by
+the maximum modulus principle. At distance $\delta\le1$ from the interval the larger
+modulus of the two inverse roots $w\pm\sqrt{w^2-1}$ is bounded by $1+K\sqrt\delta$.
+Compare with a nearest point on the interval, pairing the square roots with the
+closer sign, whose difference is bounded by the square root of the modulus of the
+difference of the radicands. The two roots are reciprocal. Applying the disk bound
+to the smaller root gives growth at most $\exp(Kn\sqrt\delta)$. Cauchy's derivative
+formula at radius a small multiple of $(r/n)^2$ proves the inequality after scaling
+back.
+
+Take $r=\lceil K_4 n^2\delta_n\rceil$. From each point choose nodes near distances
+$4j\delta_n$ on the longer side, $1\le j\le r$. They fit for small enough $c_*$,
+have spacing at least $2\delta_n$ and are within $5r\delta_n$. The sum of absolute
+Lagrange weights at the point is at most $K_5^r$ by bounding each denominator below
+by $(2\delta_n)^{r-1}(j-1)!(r-j)!$. The interpolation remainder is bounded by $M(K_6
+n^2\delta_n/r)^r$ by the derivative estimate and the product-of-distances formula
+divided by $r!$ (apply Rolle's theorem successively after subtracting a multiple of
+the node polynomial). At $r\ge n$ it vanishes. Choosing $K_4>2K_6$, then $c_*$
+small, gives $M\le2K_5^r S\le K n^{1/4}S$. Variation is at most $2nM$ by counting
+monotonicity intervals. Integration after comparison with a nearest node gives
+$\int |p|\le S+2\delta_n\int|p'|\le K S$.
+Thus integration is bounded on the subspace of observation vectors in the sup norm.
+Extend it with the same norm by the finite-dimensional Hahn--Banach theorem (at each
+new basis vector choose its value between the compatible bounds from the triangle
+inequality). The dual norm is the absolute sum. One may minimize that sum subject to
+the monomial equations, using only public data. For a definite measurable rule split
+each
+weight into positive and negative parts, enumerate basic feasible
+solutions and break ties by a fixed ordering.
+
+Generate a deterministic grid from $T=H_0$ backwards via
+\[
+ T_{\rm prev}=T(1-\delta_{n(T)}/4)
+\]
+until the first $T_{\min}$ with $z\ge D_0m$, then include zero. For a prefix ending
+at $T$ use only earlier nodes. For $T'\le T$, with logarithmic coordinates $z'\ge
+z$,
+\[
+ \frac{T'\delta_{n(T')}}{T\delta_{n(T)}}
+ \le4e^{-(z'-z)}(1+(z'-z)/D_0)^2\le4 .
+\]
+Here one uses $n(T)\le2m/(1+z/D_0)$ when the unrounded degree is at least one, and
+$n(T)=1$ otherwise. Hence each ordinary cell has length at most $T\delta_{n(T)}$.
+Put additional virtual nodes strictly below $T_{\min}$ to cover the first cell at
+spacing at most $T\delta_{n(T)}/2$, all using the value at zero. This works even
+when $T=T_{\min}$. The RMS cost of replacing the true value at any such node by that
+at zero is at most $K\sqrt d\,T_{\min}\le\eta$ by \eqref{eq:flow-remainder} at order one. The
+integration rule on each prefix has absolute sum at most $KT$ and, on exact
+trajectory data, RMS error at most $KT\eta$ by \eqref{eq:flow-remainder}.
+
+The number of actual nodes is $O(m^2/\log(em))$. Indeed a unit interval of $z$
+starting at integer $j$ has at most $1+4/\delta_{\lceil m/(1+j/D_0)\rceil}$ nodes.
+Up through $j=\lfloor\sqrt m\rfloor$ the logarithmic denominator is comparable to
+$\log(em)$. Beyond there, the sum of $(1+m/(1+j))^2$ to $D_0m+1$ is $O(m^{3/2})$.
+The virtual nodes use no probes.
+
+\subsection{Spatial traces and the order of the probes}\label{sec:list}
+
+The time estimate alone does not justify querying the predicted
+position. We perturb it by a small Gaussian displacement, which also
+advances the heat time. To cancel this perturbation we need a mixed
+derivative bound in which a spatial trace costs no extra power of $d$.
+Put $\mathcal C=\partial_v+\Delta=D+\operatorname{div}_q\nabla$.
+
+\begin{lemma}\label{lem:traces}
+For $l,j\ge0$ and $N=l+2j\ge1$,
+\begin{equation}\label{eq:trace-bound}
+ \|\nabla^l\mathcal C^j F\|_{L^2(q_v;\mathrm{Frob})}
+           \le \sqrt d\,(KN)^N,\qquad 3/4\le v\le3 .
+\end{equation}
+A direct expansion also gives $\|D^nF\|_2\le\sqrt d\,(Kn)^{2n}$.
+\end{lemma}
+
+\begin{proof}
+Use \eqref{eq:commutator} and the spatial commutator
+\[
+ \nabla\operatorname{div}_q U
+     =\operatorname{div}_q\nabla U+H*U.
+\]
+Here $*$ joins one pair of slots. The old divergence slot connects
+to one Hessian slot and the other Hessian slot is free, or becomes
+the new divergence slot in the commutator for $D$. Starting from
+$DF=\operatorname{div}_q H$ we obtain expressions made of leaves $T_k$
+of rank $k\ge2$, one-slot products, and weighted divergences.
+
+\emph{Rank invariant.} Every divergence acts on a tensor of rank at
+least two. Both children of every one-slot product have rank at least
+two \emph{before} contraction. In fact the proper splits in \eqref{eq:commutator}
+produce two such leaves. Each commutator attaches $H$ to a tensor
+still carrying its old divergence slot. The product rule preserves
+the ranks for $D$ and adds a slot on the differentiated side for
+$\nabla$. A vector resulting from a divergence can be an output, but
+must regain a slot before entering a product. These observations
+also cover $\operatorname{div}_q\nabla$.
+
+Write $W_k=A_0^k k!/(k+1)^3$ in this proof, with $A_0$ large enough
+to majorize all spatial split norms by the spatial estimate.
+Give a leaf weight $k$ and a divergence weight one. For a fixed
+ceiling $w\ge3$ put $P_*=C_0 w$ and assign an expression or a list
+of expressions the bound
+\[
+ \mathcal P=P_*^{b_0}\prod_{\text{leaves}}W_k,
+ \qquad b_0=\#\{\text{divergences}\}.
+\]
+Pushing one gradient into a list of weight at most $w-1$ increases
+weight by one and costs at most $C_1w\mathcal P$ in total. Indeed the
+ratio at a leaf is at most $A_0(k+1)$, and stopping at a divergence
+with a commutator costs $W_2/P_*$. A single derivative traverses the
+expression tree, contributing once at each leaf and one commutator
+at each divergence. Nested divergences do not multiply the count
+of sites. This counting rule applies to $D$ as well. The choice of
+$C_1$ is independent of $C_0\ge1$.
+
+\emph{List invariant.} A list starts with a tensor with free outputs.
+For each subsequent entry, a nonempty proper subset of its slots
+contracts against available outputs. Each entry emits at least one new free output.
+Unused outputs are carried along. Write $\listcon$ for these possibly
+multiple contractions. We claim an $L^2$ Frobenius bound
+$\sqrt d\,\mathcal P$ for every such list of weight at most $w$.
+Induct on the number of divergences and then on the total number of leaves and product signs inside the entries.
+
+For a final product, order its children so that an exterior input
+occurs on the first and an exterior output on the second. If one
+has both, place the other according to any exterior slot, which
+exists by the rank invariant. Direct the joining edge from first
+to second. For a starting product either order works. This replaces
+one entry by two with fewer internal products. A final leaf costs
+its split norm by operator composition, including the identity on
+carried slots. A lone leaf costs $\sqrt d\, W_k$ by summing along a
+one-input orthonormal basis.
+
+For a final divergence, let $I$ be the tuple of connections to the
+prefix $U$, $A$ the carried outputs and $B'$ the nonempty new output
+tuple. In indices, $U\listcon(\operatorname{div}_q T)$ is
+\[
+ \sum_I U_{A,I}(\operatorname{div}_q T)_{I,B'}
+ =\sum_j(\partial_j+F_j)\Big(\sum_I U_{A,I}T_{j,I,B'}\Big)
+   -\sum_{I,j}(\partial_j U_{A,I})T_{j,I,B'} .
+\]
+The second term feeds $(I,j)$ to $T$, which still emits $B'$.
+Without a prefix this term is absent. For the first term use
+\[
+ \|\operatorname{div}_q V\|_2^2
+ =\E\sum_{ij}\langle\partial_i V_j,\partial_j V_i\rangle
+  -\E\sum_{ij}H_{ij}\langle V_i,V_j\rangle
+ \le\|\nabla V\|_2^2+2B\|V\|_2^2.
+\]
+
+This identity follows by two integrations by parts. One may first
+apply it to $\xi_R V$ for smooth radial cutoffs with gradient $O(R^{-1})$.
+All the entries of $V,\nabla V,\operatorname{div}_q V$ are in $L^2(q_v)$,
+since the score has every finite moment and higher spatial log derivatives
+are bounded at fixed dimension. Thus the cutoff errors vanish without
+higher moment assumptions on the prior.
+Removing the divergence frees one unit of weight. Each new gradient
+can be pushed through its list, keeping the extra slot free until
+used. The resulting lists have fewer pending divergences. Their two
+gradient bounds and the Hessian term fit the reserve because
+$2C_1 w+\sqrt{2B}\le P_*$ for large enough $C_0$.
+
+Now apply $D$ by the product rule, using the first two lines of \eqref{eq:commutator}. At a
+leaf the divergence term costs at most $P_* A_0(k+1)$. The full sum of proper splits
+costs at most $16 A_0^2 k$ times the original leaf bound, since
+\[
+ \sum_{i=1}^{k-1}\binom ki\frac{W_{i+1}W_{k-i+1}}{W_k}
+ =A_0^2\sum_{i=1}^{k-1}
+ \frac{(k+1)^3(i+1)(k-i+1)}{(i+2)^3(k-i+2)^3}.
+\]
+For $i\le k/2$ bound the summand without $A_0^2$ by $8k/(i+2)^2$ and use symmetry.
+At an existing divergence the extra product costs $W_2$. Every resulting term has
+weight increased by two. Summing \emph{before} taking the worst size of a leaf, the
+ratio of the sum of the new bounds to the original bound is at most $C_2w^2$.
+Starting at $DF=\mathrm{div}_q H$, take $w=2n+1$. The final bound before the
+Frobenius factor is bounded by $P_*W_2(C_2w^2)^{n-1}$. The list estimate proves the
+direct bound on $D^n F$.
+
+For $\mathcal C^j F$ the first application gives $2\operatorname{div}_q H$
+at cost $O(w)$. Each further $D$ or $\operatorname{div}_q\nabla$
+costs at most $K w^2$ and raises weight by two. Each outer gradient
+costs $K w$. With $w=N+1$ for $j\ge1$ this proves \eqref{eq:trace-bound}.
+For $j=0$ use the spatial estimate directly, including $N=1$.
+At $l=j=0$ the separate score estimate suffices.
+\end{proof}
+
+\subsection{Several radii on one Gaussian line}\label{sec:stencil}
+Choose $\alpha=\min(C/4,1/4)$, $r_0=d^{-\alpha}$ and a fixed integer $k$ such that
+$\alpha k>D_*+1$. In local units $\widehat F_v(y)=\sqrt a\,\widehat s_{av}(\sqrt
+a\,y)$ has RMS error at most $\epsilon/\sqrt{2v}$ on $q_v$. At a row $u$ with
+predicted center $\widehat y$ set $v=s-u$, draw a fresh standard Gaussian $Z$, and
+use
+\begin{equation}\label{eq:probe-rule}
+ \widehat G(u)=\sum_{i=1}^k c_i\,\widehat F_{v+r_i^2/2}(\widehat y+r_i Z),
+ \qquad r_i=r_0 i/k,\qquad c_i=(-1)^{i-1}\binom ki.
+\end{equation}
+Use the same $Z$ in the whole row, so that interpolation cancels random powers as
+well as their expectations. These are polynomial interpolation weights at zero on
+$1,\ldots,k$, exact below degree $k$. Start with $\widehat y(0)=x$. Each later
+center is $x$ plus the integral computed by the preceding quadrature construction on
+the earlier rows. At $H_0$ use the predicted center as the mean without another
+probe, and add independent $N(0,2hI)$. All probe levels are in the promised window
+for large $d$.
+
+At $Y\sim q_v$ independent of $Z$, the function $F_{v+r^2/2}(Y+r Z)$ is approximated
+in joint RMS for each $0\le r\le r_0$ by a common random polynomial of degree below
+$k$ in $r$ with constant term $F_v(Y)$ and error bounded by $K_k\sqrt d\,r_0^k$. To
+see this, expand in Hermite tensors in $Z$, generated by $\exp(w\cdot Z-|w|^2/2)$.
+Averaging two generating functions gives $\exp(w\cdot w')$, hence orthogonality and
+squared norm $l!$ times the squared Frobenius norm on symmetric order-$l$
+coefficients. Completeness follows since a function orthogonal to all polynomials
+has entire Gaussian-weighted Laplace transform with all derivatives zero at zero,
+hence zero Fourier transform, which implies vanishing by convolution with Gaussian
+approximate identities.
+
+Put $b=r^2/2$. By Gaussian integration by parts the order-$l$ term is
+\[
+ \frac{r^l}{l!}\langle\mathcal H_l(Z),e^{b\Delta}\nabla^l F_{v+b}(Y)\rangle .
+\]
+Differentiating $k$ times in $Z$ multiplies the squared chaos norms by the falling
+factorial of their order, by the generating function or integration by parts.
+Bessel's inequality therefore bounds the RMS tail from $k$ on by $r^k\|\nabla^k
+F_{v+b}\|_2/\sqrt{k!}$, using the later marginal. For $l<k$ Taylor expand the
+averaged coefficient in $b$ through degree $j-1$, $j=\lceil(k-l)/2\rceil$. Its $j$th
+derivative is $e^{b\Delta}\nabla^l\mathcal C^j F_{v+b}$. Jensen and \eqref{eq:trace-bound}
+bound the remainder after restoring the prefactor by $K_k\sqrt d\, r^{l+2j}$. This
+proves the common polynomial approximation. Thus exact scores at the true center in
+\eqref{eq:probe-rule} reproduce $G(u)$ up to RMS $\eta$ for large $d$.
+
+\subsection{A stopped comparison of the two chains}\label{sec:switch}
+Analyze each step starting at its ideal marginal, with the reference and numerical
+means evaluated from the same input and auxiliary normals. A mark is a test only in
+the analysis. If $p_i$ is the ideal probability of a mark in step $i$, and
+$k_i=\E[1_{\rm unmarked}|m_i-\widehat m_i|^2/(2\omega_i)]$ for a last independent
+kick of covariance $\omega_i I$, the TV of the two runs with the same true
+initialization is at most
+\begin{equation}\label{eq:switched-law}
+ \sum_i p_i+\sqrt{\tfrac12\sum_i k_i}.
+\end{equation}
+Indeed let a modified reference switch permanently to the numerical rule at the
+first marked step, including that step. Coupling it to the ideal reference costs at
+most the first sum. The history records the states and auxiliary normals. Integrate
+the final kick through its transition density, without recording the kick
+separately. Before switching, conditional Gaussian log likelihoods have mean equal
+to the squared mean shift divided by $2\omega_i$, by expanding their exponents.
+After switching, both rules agree. Multiplying the finite conditional likelihoods
+and taking expectations bounds the relative entropy of the modified reference
+against the numerical run by $\sum_i k_i$, since before the switch we integrate
+nonnegative costs on subevents of the ideal run. The likelihood factors integrate to
+one under the denominator kernels.
+For finite $k_i$ the log increments are in $L^1$ under the modified law.
+Conditionally, each active increment is a nonnegative charge $c$
+plus a centered Gaussian of variance $2c$, so its absolute first
+moment is at most $c+\sqrt{2c}$. The claim follows by Cauchy--Schwarz. Jensen on an
+event and its complement bounds the entropy below by binary entropy divergence, at
+least twice the squared probability difference by its second derivative
+$1/(p(1-p))\ge4$ in the first argument. This proves \eqref{eq:switched-law}. No regularity of
+the supplied field is involved.
+
+At a probe with $\Delta=\widehat y-Y(u)$ mark if
+\[
+ \langle Z,\Delta/r_i\rangle+|\Delta/r_i|^2/2>1.
+\]
+Given the earlier rows this has probability at most $8|\Delta/r_i|^2$ by the
+Gaussian exponential tail for $|\Delta/r_i|\le1$, and trivially above one. On
+survival the shifted Gaussian density at the shifted sample is at most $e$ times the
+ideal Gaussian density, by the displayed log ratio. Thus any nonnegative function at
+that probe, integrated on survival, costs at most $e$ times its ideal integral. For
+multiple probes with a common $Z$ drop all current tests except that probe's own
+test before translation. Previous survival can be dropped on the resulting
+nonnegative ideal integral. In particular the stopped squared score error is bounded
+by a constant times $\epsilon^2$, because $Y(u)+r_i Z$ has exactly the later heat
+law.
+
+Let $M_u$ be the event that some probe in row $u$ is marked, $E_u^-$
+survival before that row, $E_u^+=E_u^-\setminus M_u$, and
+$\mathcal F_u^-$ the past. The disjoint decomposition by the first
+marked row gives
+\begin{equation}\label{eq:firstmark}
+ M_{\rm step}=\bigsqcup_u(E_u^-\cap M_u),\qquad
+ \Pr(M_{\rm step})=\sum_u\E\big[\ind_{E_u^-}
+      \Pr(M_u\mid\mathcal F_u^-)\big].
+\end{equation}
+This is important because an unstopped second moment of the
+implemented position can be infinite. Set
+$R=\max_u\|\ind_{E_u^-}(\widehat y(u)-Y(u))\|_2$,
+including the final prediction. Translation at each probe, spatial
+Lipschitz continuity of the true score and \eqref{eq:probe-rule} give
+\[
+ \|\ind_{E_u^+}(\widehat G(u)-G(u))\|_2\le K_k(R+\epsilon+\eta).
+\]
+Finiteness follows row by row from the zero row. More explicitly,
+for a prefix ending at $T$, let $I_T,V_T$ index its real and virtual
+nodes and write $w_j$ for their integration weights. Exactness on
+$Q_{n(T)}$ and the triangle inequality give
+\begin{align*}
+ &\|\ind_{E_T^-}(\widehat y(T)-Y(T))\|_2\\
+ &\ \le \sum_{j\in I_T}|w_j|\,
+        \|\ind_{E_{u_j}^+}(\widehat G(u_j)-G(u_j))\|_2\\
+ &\quad+\sum_{j\in V_T}|w_j|\big(
+       \|\ind_{E_0^+}(\widehat G(0)-G(0))\|_2+\|G(0)-G(u_j)\|_2\big)\\
+ &\quad+\big(T+\textstyle\sum_j|w_j|\big)
+              \sup_{u\le T}\|G(u)-Q_{n(T)}(u)\|_2 .
+\end{align*}
+Here $E_T^-\subseteq E_{u_j}^+$ for earlier real rows, including
+zero. Each virtual displacement and the Taylor remainder cost at
+most $\eta$. Consequently
+\[
+ R\le K_k H_0(R+\epsilon+\eta)\le K'_k h(\epsilon+\eta)
+\]
+after absorption for large $d$. By \eqref{eq:firstmark}, summing the conditional
+bounds over the fixed number of probes per row, each step costs at most $K_k m^2
+d^{2\alpha} R^2$ in mark probability and $R^2/(4h)$ in unmarked entropy. Here using
+$m^2$ in place of $m^2/\log(em)$ only enlarges the first bound. There are $J
+N_0=O(J\sqrt m)$ steps. With $e_*=\epsilon+\eta$, \eqref{eq:switched-law} gives
+\begin{equation}\label{eq:window-cost}
+ O\left(\sqrt J\,e_*+J m^{3/2}d^{2\alpha}e_*^2\right)
+      =O(\sqrt J\,\epsilon+d^{-A}).
+\end{equation}
+Indeed $\sqrt J\,m^{3/2}d^{2\alpha}e_*=O(L^2d^{-C/2})$. Rescaling space cancels in
+the mean-to-noise ratios. The total call count is
+$O(J\sqrt m\,m^2/\log(em))$ since $k$ is fixed. This counts all probes and is deterministic.
+
+\subsection{Endpoints}
+
+Initialize at $N(0,2t_+I)$. By mixing over translations, the Gaussian entropy
+formula and the event estimate in \eqref{eq:switched-law}, the initial TV is at most
+$\E|X|/\sqrt{8t_+}$. A common kernel contracts TV by integration of functions taking
+values in $[0,1]$. Adding the final smoothing discrepancy proves \eqref{eq:regular}.
+
+Under the OU assumption the physical Hessian norm is at most $B_1/(1+2t)$ by
+scaling. Integration by parts with expanding cutoffs gives
+$\int|s_t|^2p_t=-\int\Delta\log p_t\,p_t\le dB_1$. Integrate the density derivative
+along a translation and average Gaussian translations to get $\TV(P_s,P_{s+t})\le
+d\sqrt{B_1 t/2}$. Sending $s\downarrow0$ gives the same bound at zero by testing
+bounded continuous functions and regularity of finite measures. For numerical
+exponent $A'$ take $t_-=d^{-2A'-2}/(1+B_1)$ and the first dyadic multiple at least
+$\max(2t_-,Md^{2A'})$. Then $J=O_{A',B_1}(L)$ for $M\le2d$. Apply
+Theorem~\ref{thm:regular} with the enlarged constant, taking $A^\prime\ge C$ to
+absorb the numerical error when $\epsilon=d^{-C}$. This finishes the clean
+specialization.
+
+\subsection{A range of larger score errors}\label{sec:trade}
+The direct derivative estimate of Lemma~\ref{lem:traces} would give
+$\sqrt d(KnT)^n$ in \eqref{eq:flow-remainder}. Taking $N_0=\lceil K_3m\rceil$
+would then give $O(J L^3/\log L)$ calls and a total marking cost
+$O(Jm d^{2\alpha}e_*^2)$ under polynomial precision. The same direct
+estimate on spatial traces allows growing probe orders. We state the
+tradeoff using the sharper time estimate.
+
+\begin{corollary}\label{cor:trade}
+Keep the window of Theorem~\ref{thm:regular}, allow
+$0\le\epsilon\le L^{-8}$, and put $e_*=\max(\epsilon,d^{-D_*})$
+for fixed $D_*>A+4$. The TV bound \eqref{eq:regular} holds with
+constants depending on $A,B,D_*$ in
+\[
+ O_{A,B,D_*}\left(\frac{J L^{5/2}}{\log L}
+          \left(1+\frac{L}{\log(1/e_*)}\right)\right)
+\]
+calls. Using the direct time estimate replaces $L^{5/2}$ by $L^3$.
+In particular, for $\epsilon\le d^{-C}$ the latter argument gives
+$O_{A,B,C}(L^4/\log L)$ calls over $O(L)$ octaves.
+\end{corollary}
+\begin{proof}
+By \eqref{eq:trace-bound}, the polynomial remainder of degree below $p$ in
+Section~\ref{sec:stencil} has RMS at most $\sqrt d(K'\sqrt p\,r_0)^p$ when $K'\sqrt
+p\,r_0\le1$. Indeed a coefficient with $N=l+2j=p$ or $p+1$ has denominator
+$\sqrt{l!}\,2^j j!\ge 2^{-N/2}\sqrt{N!}$ by the binomial theorem. The Hermite tail
+has denominator $\sqrt{p!}$. Use $N!\ge(N/e)^N$ and enlarge the constant to absorb
+the number of terms.
+
+Put $\tau=\log(1/e_*)$, $r_0=e_*^{1/8}$, $k=\max(2,\lceil K_4 L/\tau\rceil)$ and
+$p=2k$. Use both signs at radii $r_0\sqrt{x_i}$ with the same direction, where the
+$k$ squared nodes are the affine images of the cosine extrema on $[k^{-2},1]$.
+Average the signs and interpolate at zero in the squared variable. The absolute
+weight sum is
+\[
+ \cosh\!\left((k-1)\log\frac{k+1}{k-1}\right)\le\cosh 2 .
+\]
+In fact the Lagrange weights alternate in sign at a point left of the interval. The
+affine Chebyshev polynomial of degree $k-1$ takes alternating values $\pm1$ on these
+nodes. Evaluating it at zero gives the absolute sum by the recurrence
+$T_{r+1}=2xT_r-T_{r-1}$, or its hyperbolic form outside the interval. Odd powers
+cancel, and even powers through $2k-2$ are covered by interpolation. Since
+$\tau\ge8\log L$ and $k=O(L)$, for large $d$ we have $K'\sqrt{2k}\,r_0\le
+e^{-\tau/32}$. A large enough fixed $K_4$ thus makes the remainder at most
+$d^{-D_*}$. The smallest radius is $r_0/k$. The stopped RMS estimate is unchanged
+with constants independent of $k$. Counting $2k$ probes, the total marking cost by
+\eqref{eq:firstmark} is $O(Jm^{3/2} k^3 e_*^{-1/4} e_*^2)$, absorbed into $O(\sqrt
+J\,e_*)$ since $\sqrt J\,m^{3/2} k^3 e_*^{3/4}=O(L^5L^{-6})$. This proves the
+tradeoff. For exact fields one can set the public allowance to $d^{-D_*}$.
+
+With $N_0$ proportional to $m$ the marking estimate improves
+by a factor of $\sqrt m$ and the call count increases by the same
+factor. For $\epsilon=L^{-8}$ and $J=O(L)$ the two schedules give
+$O(L^{9/2}/(\log L)^2)$ and $O(L^5/(\log L)^2)$ calls, respectively.
+\end{proof}
+\section{Adaptive queries with a public Gaussian spectrum}\label{sec:spectrum}
+The challenge is the response of a nonlinear sampler to the actual matrix. A scalar
+rational approximation argument applied to a scalar covariance would fail. The
+sampler could determine that scalar in one query. Instead we force the energies of a
+single output on many large eigenspaces to be correct simultaneously.
+
+When the eigenbasis is known, one vector with all coordinates nonzero
+even reveals every diagonal variance in the centered exact problem.
+We randomize the basis. The argument draws on the block Krylov reductions
+of \cite{chewi}, \cite[Lemma 9.2]{jets} and
+\cite[Lemma 4.3]{zhou}. Here each query can choose a new resolvent
+pole. It is crucial that the common denominator also controls an
+arbitrary final output.
+\subsection{The transcript as a rational function of the eigenvalues}
+
+Take $\Sigma=O\Lambda O^\top$ with $O$ uniform orthogonal, $\Lambda$ fixed diagonal.
+The exact reply at variance $v$ is $-O(\Lambda+vI)^{-1}O^\top x$. Fix the sampler's
+random tape, padding by unused zero calls to $q$ as needed. Assume $2q+1<d$. There
+exist independent standard Gaussian vectors $g_1,\ldots,g_{q+1}$ in the eigenframe
+such that the eventual output $Y$ satisfies
+\begin{equation}\label{eq:rational-output}
+ (O^\top Y)_j=\sum_{i=1}^{q+1}\frac{R_i(\lambda_j)}{Q(\lambda_j)}g_{ij},
+ \qquad Q(x)=\prod_{r=1}^q(x+v_r),\qquad \deg R_i\le q.
+\end{equation}
+The polynomials and poles may depend on every latent variable. In particular
+independence between them and the $g_i$ is unnecessary.
+
+Here are the details of deferred revelation. A uniform orthogonal map can be drawn
+by choosing successive images of an orthonormal frame uniformly on the remaining
+spheres. Normalizing independent Gaussian residuals gives this procedure by
+rotational symmetry. The distribution is invariant under left and right orthogonal
+changes of basis. For example, the law of $G(G^\top G)^{-1/2}$ for a square array of
+independent standard normals has both invariances, and averaging any left-invariant
+law by such a map shows uniqueness. Given the restriction to a subspace, the
+completion on the two orthogonal complements is uniform by that same invariance. The
+argument applies in both directions.
+
+Reveal the restriction from the eigenframe span $E$ of past inputs and answers onto
+its observed image $W$. Given the past, a new input has a known projection in $W$.
+For its orthogonal residual, draw a fresh standard $g_i$ in the eigenframe and
+assign the preimage of the normalized residual to be the normalized projection of
+$g_i$ on $E^\perp$. This has the required uniform law. A zero residual consumes an
+unused draw. The new preimage lies in $E+\mathrm{span}(g_i)$. Apply the diagonal
+resolvent there and reveal the image of its residual by another uniform direction in
+the observed complement. Complete uniformly afterward. The new projection lengths
+and unused Gaussian coordinates give no information about the remaining map, since
+its completion is independently sampled conditional on the revealed pairs. This
+sequential construction preserves the experiment by induction, including when the
+residual vanishes. All bases may be completed by ordered Gram--Schmidt on coordinate
+vectors. Treat the final arbitrary output like one more input, without a reply.
+
+After $r-1$ calls the denominator is the product of the first $r-1$ factors. An
+input is a linear combination of previously revealed vectors and a new start in
+eigenframe coordinates. Absorb the old denominator into the new coefficient. The new
+reply adds a denominator factor and all old numerators can be multiplied by the
+corresponding linear factor. This proves \eqref{eq:rational-output}, including arbitrary output
+processing.
+
+\subsection{Uniform block energies}
+
+Let $R=\log\kappa$, $N=\lceil RL\rceil+1$, $\Delta=R/(N-1)$ and $x_j=\exp(j\Delta)$
+for $0\le j<N$. Give each $x_j$ multiplicity $n=\lfloor\sqrt d\rfloor$ and pad the
+remaining coordinates by ones. We may test a designated $n$-dimensional subspace of
+the enlarged eigenvalue-one block. The trace is at most $d+nN\kappa\le2d$
+eventually. With $\rho=d^{-1/10}$ let $E_O$ require all tested block energies in the
+eigenframe to be in
+\[
+ [1-\rho,1+\rho]\,n x_j.
+\]
+A target draw satisfies this with probability $1-o(1)$ by the variance $2n$ of a sum
+of $n$ squared standard normals and a union bound.
+
+In each block the Gram matrix of the $q+1$ starts divided by $n$ is between
+$(1-\rho)I$ and $(1+\rho)I$ with probability $1-o(1)$ simultaneously for all blocks
+when $q=O(L^2)$. Each entry has variance at most $2/n$. Test each to accuracy
+$\rho/(q+1)$ and bound the operator norm of the deviation by the maximum absolute
+row sum. The failure probability is at most $2N(q+1)^4/(n\rho^2)=o(1)$. This
+controls all coefficient vectors at once. Thus success on this event implies, for
+$S=\sum_i R_i^2$,
+\begin{equation}\label{eq:block-energies}
+ \left|\frac{S(x_j)}{x_jQ(x_j)^2}-1\right|\le 4\rho\quad(0\le j<N).
+\end{equation}
+
+\subsection{Reflection and deletion of near roots}
+
+Put $P_0(x)=S(x)-xQ(x)^2$. Its leading term is $-x^{2q+1}$ and $P_0(-x)\ge xQ(-x)^2$
+for $x>0$. At grid points away from zeros, \eqref{eq:block-energies} implies
+\begin{equation}\label{eq:reflect}
+ \log\frac1{4\rho}
+ \le\log\left|\frac{P_0(-x)}{P_0(x)}\right|
+       +2\log\left|\frac{Q(x)}{Q(-x)}\right|.
+\end{equation}
+The second term is essential. Small values of $Q(-x)$ could otherwise invalidate the comparison.
+
+Following the reflection method of Newman \cite{newman}, count
+roots with multiplicity. For every nonzero complex root of $P_0$ and
+$Q$ delete a nearest grid point to its log modulus in log coordinates, breaking ties
+arbitrarily. There are at most $3q+1$ deletions. This also removes every possible
+zero denominator or numerator in \eqref{eq:reflect}. Either orientation of a log ratio
+contributed by a root $z$ is bounded above by
+\[
+ h(|\log x-\log|z||),\qquad h(u)=\log\frac{1+e^{-u}}{1-e^{-u}} .
+\]
+Zero roots contribute zero. The bound follows from the two triangle inequalities. On
+each side of the root's log radius the retained distances are spaced by at least
+$\Delta$ and begin at $\Delta/2$ or farther. By monotonicity, on each side the sum
+times $\Delta$ is bounded by twice the integral of $h$ on the positive axis, using
+disjoint half-steps immediately to the left of the distances. The integral is
+$2\sum_{k\ge0}(2k+1)^{-2}<4$ by power series and integration. Each root therefore
+costs less than 16 in the weighted sum. Summing \eqref{eq:reflect} gives
+\[
+ (N-3q-1)\Delta\log(1/(4\rho))\le16(4q+1).
+\]
+This is impossible for $q\le cRL$ with a sufficiently small absolute $c$ and large
+$d$. Consequently the sampler passes $E_O$ with probability $o(1)$ averaged over the
+rotation and tape, whereas the target passes with probability $1-o(1)$. The event
+may depend on $O$ when bounding TV for that fixed target. Averaging gives a
+worst-case discrepancy $1-o(1)$. The same argument with an overall scaling simply
+rescales every pole and input. In particular, multiplying $\Sigma$ by $1/\kappa$
+puts the
+precision eigenvalues in $[1,\kappa]$. The argument includes $q=0$,
+when $Q=1$ and $P_0$ has degree one. This proves the converse in
+Theorem~\ref{thm:adaptive}. It uses a sum of squares in place of a single multiplier
+and works even if all eigenvalues and multiplicities are public.
+
+\subsection{The exact-score benchmark across the spectral range}
+
+The exact-oracle lower bound in Theorem~\ref{thm:adaptive} is sharp at every stated
+$\kappa$, including constant $\kappa$. Here is an elementary proof of the known
+upper order in this setting \cite{becker,liu}. For the related rational matrix
+square root and Krylov methods see \cite{zol,kry}. Apply to a standard Gaussian the
+rational quadrature for
+\[
+ \sqrt{x}=\frac2\pi\int_0^\infty\frac{x}{x+t^2}\,dt,\qquad 1\le x\le\kappa.
+\]
+Use $[0,1]$, dyadic panels to the first power of two $T\ge\sqrt\kappa$, then $t=T/u$
+on the tail, giving $(x/T)/(1+xu^2/T^2)$ for $0\le u\le1$. Each integrand is
+$c/(a+bt^2)$ with $|b(t^2-t_{\rm mid}^2)|/(a+bt_{\rm mid}^2)\le7/9$ on its panel, by
+the endpoint ratios and $b/a\le1$ on the two unit panels. Truncating the reciprocal
+geometric series at $n$ terms gives a polynomial of degree at most $2n-2$ with
+pointwise relative error at most $(7/9)^n$.
+
+Use $n$-node positive Gaussian quadrature on each panel. To derive the rule,
+orthogonalize the degree-$n$ monomial against all lower powers for uniform
+integration. Its monic residual has $n$ interior sign changes, since otherwise
+multiplying by the product over the sign-change roots would contradict
+orthogonality. Interpolate at the roots. Polynomial division by the residual proves
+exactness through degree $2n-1$, and integrating the squared cardinal polynomials
+proves positivity. Comparing the polynomial above with the integrand under both
+integration and this rule gives relative error at most $2(7/9)^n/(1-(7/9)^n)$ for
+the total. A term $x/(x+t^2)$ on an input vector $z$ requires one exact score at $z$
+and variance $t^2$, added with factor $t^2$ to $z$. The transformed tail has the
+same form up to a scalar.
+
+With $n=O_A(\log d)$ large enough the relative errors are at most $d^{-A-1}$. For
+normal laws with the same eigenframe and standard deviation ratios $1+e_i$,
+$|e_i|\le1/2$, the entropy in the approximate-to-exact direction is
+$\frac12\sum_i((1+e_i)^2-1-2\log(1+e_i))\le K\sum_i e_i^2$ by integration of the
+Gaussian logarithms and Taylor's theorem. The binary entropy bound in
+Section~\ref{sec:switch} gives TV $\le d^{-A}$ eventually. This proves
+$\Theta_A(\log\kappa\log d)$ for the exact centered problem even at fixed
+inverse-polynomial output tolerance. Using an arbitrary vector as the argument at
+every variance is justified here only by exact access.
+
+\section{Gaussian sampling with marginally accurate scores}\label{sec:rot}
+For exact scores, resolvents can be applied to arbitrary input vectors. Under
+\eqref{eq:oracle} such inputs can fall where a field is unconstrained. We instead
+realize a succession of plane rotations using only probes that have the right
+marginal in the ideal experiment. A polynomial in the cosine of the rotation angle
+gives a transport with an exponentially small error. Its weighted coefficient norm
+must stay bounded so that the score penalty remains linear.
+
+\subsection{An approximation on half the cosine interval}
+
+There is a real polynomial $P_m$ of degree at most $m$, $P_m(0)=1$, such that
+\begin{equation}\label{eq:cosine-filter}
+ \begin{aligned}
+ f(y)&=\sqrt{1-\tfrac38\,y/(1-y)},\\
+ |P_m(y)-f(y)|&\le K e^{-c m}\sqrt y \quad(0\le y\le1/2),\\
+ P_m((1-\cos\theta)/2)&=\sum_{j=0}^m a_j\cos(j\theta),\qquad
+ \sum_j (1+j)^2|a_j|\le K .
+ \end{aligned}
+\end{equation}
+Uniform control of this last sum on the full angle range cannot be justified by
+extending $f$ as a real square root to all $[0,1]$.
+
+Write $f=1-\sum_{\ell\ge1} b_\ell y^\ell$. The coefficients are nonnegative by the
+binomial series, analytic for $|y|<8/11$, and $\sum b_\ell (5/7)^\ell\le1$. Let
+$p=\lfloor m/16\rfloor$ and choose $\chi$ equal to one on $[0,.6]$, zero on
+$[.7,1]$, decreasing and $C^5$. For example, for $u$ equal to $10(y-.6)$ clipped to
+$[0,1]$, take $\sum_{i=0}^5\binom{11}i u^i(1-u)^{11-i}$. It and its complement have
+the required sixth-order contact at the respective ends. For the falling factorial
+$(j)_\ell$ define
+\[
+ B_j=\chi(j/m)\left[1-\sum_{\ell=1}^p b_\ell (j)_\ell/(m)_\ell\right],
+ \qquad P_m(y)=\sum_{j=0}^m B_j\binom mj y^j(1-y)^{m-j}.
+\]
+Without the cutoff this is exactly the truncated Taylor polynomial, by the factorial
+moments of a binomial variable $J$. At $y\le1/2$ the truncation error is at most
+$.7^{p+1}$. For the discarded portion, the contribution of each falling factorial is
+bounded using
+\[
+ \E[(J)_\ell 1_{J>.6m}]/(m)_\ell
+ = y^\ell\Pr\{\ell+\mathrm{Bin}(m-\ell,y)>.6m\}.
+\]
+The distance above the mean is at least $(.1-1/32)m$. A sum of independent variables
+in intervals of lengths $w_i$ has upper tail at distance $u$ at most
+$\exp(-2u^2/\sum_i w_i^2)$. To see this, the log moment generating function of a
+centered summand has second derivative a tilted variance bounded by $w_i^2/4$, then
+integrate and optimize. Thus the discarded part, including the constant term, is
+bounded by $2\exp(-2(.1-1/32)^2 m)$.
+
+For $r\le5$, the forward differences of $B_j$ satisfy $|\Delta^r B_j|\le K_r
+m^{-r}$. To check this, a nonzero stencil must start no later than $.7m$. For large
+$m$ all shifted indices are at most $.71m$. The forward difference of order $r$ of
+$(j)_\ell$ is $(\ell)_r(j)_{\ell-r}$ for $\ell\ge r$, zero otherwise. For the ratio
+to $(m)_\ell$ the bound is $(\ell)_r(.71)^{\ell-r}/(m-\ell+1)^r$. Sum against
+$b_\ell$ using $.71<5/7$. The cutoff has the same difference bounds by repeated
+integration of its derivatives. Apply the discrete product rule and enlarge
+constants for bounded $m$. Differentiating the Bernstein sum $r$ times expresses it
+as the degree $m-r$ Bernstein average of $(m)_r\Delta^r B_j$. Consequently
+derivatives through order five are uniformly bounded. Five integrations by parts in
+the periodic Fourier coefficients give $|a_j|\le K(1+j)^{-5}$, and the cosine
+expansion terminates by polynomial degree. Finally $P_m(0)=f(0)=1$ and both
+derivatives are bounded on $[0,1/2]$. Taking the geometric mean of the uniform
+exponentially small error and $K y$ proves \eqref{eq:cosine-filter} with a smaller $c$.
+
+\subsection{Four probes for each rotation}
+
+In this section $t$ denotes added \emph{variance}, and
+$S_t(x)=-(\Sigma+tI)^{-1}(x-b)$ is the corresponding true score. Starting with
+$X\sim N(b,\Sigma+tI)$ and independent standard $G$, form two orbits starting at
+$(X,G)$ and $(X,-G)$. For each orbit at each iteration with state $(U,V)$ draw a
+fresh standard $Z$. Use the four scores $s_{i,l}$ at added variance $2t$ and points
+\[
+ U+\sqrt t(i\,aV+l\,a'Z),\qquad i,l\in\{-1,1\},\qquad (a,a')=(3/5,4/5).
+\]
+Define $W=\frac14\sum_{i,l}(1+i/a)s_{i,l}$ and update simultaneously
+\begin{equation}\label{eq:rotation}
+ U'=U+2\sqrt t(V+\sqrt t W),\qquad V'=V+2\sqrt t W.
+\end{equation}
+The algorithm always uses supplied scores. For exact scores
+$W=-(\Sigma+2tI)^{-1}(U-b+\sqrt t V)$ even for arbitrary states. For an eigenvalue
+$\lambda$, put $v=\lambda+t$. In the coordinates $((U-b)/\sqrt v,V)$ the exact map
+has matrix
+\[
+ \begin{pmatrix}\cos\theta&\sin\theta\\-\sin\theta&\cos\theta\end{pmatrix},
+ \qquad \cos\theta=(v-t)/(v+t),\quad \sin\theta=2\sqrt{tv}/(v+t).
+\]
+Thus each ideal orbit retains the correct Gaussian product law at every iteration.
+Each individual ideal probe has law $N(b,\Sigma+2tI)$. The coupled orbits need not
+be independent.
+
+Let $\overline U_j$ average the two first coordinates after $j$ updates,
+vectorially. With exact scores the eigen-coordinate equals $b+\cos(j\theta)(X-b)$.
+The numerical step takes mean $\sum_{j=0}^m a_j\overline U_j$ and adds fresh
+$N(0,(t/8)I)$ noise. Compare with the ideal transition taking mean $b+f(y)(X-b)$ in
+each coordinate, $y=(1-\cos\theta)/2=t/(v+t)$. The ideal covariance after the kick
+is $vf(y)^2+t/8=v-t/4$. Hence the net added variance becomes $3t/4$. Since $\sum
+a_j=1$ no knowledge of $b$ is used. The RMS error of the exact-score polynomial mean
+versus the ideal mean is at most $K\sqrt{dt}\,e^{-cm}$ by \eqref{eq:cosine-filter} and $v y\le
+t$.
+
+\subsection{Stability against Borel errors}
+
+At each iteration use the marks of Section~\ref{sec:switch} separately for each of
+the eight probes, with signed fresh coefficient $l a'\sqrt t$ and shift $\Delta U+i
+a\sqrt t\,\Delta V$ between the implemented and ideal states. On survival through
+this row the RMS error in $W$ relative to the exact affine combination \emph{at the
+implemented states} is at most $K\epsilon/\sqrt t$ by \eqref{eq:oracle} and the
+one-probe comparison. In coordinates $(\Delta U/\sqrt t,\Delta V)$ the resulting
+additive error in \eqref{eq:rotation} has RMS $O(\epsilon)$. The exact linear propagation
+over $k$ further iterations in these coordinates has norm at most $K(1+k)$ uniformly
+in $\lambda/t$. Indeed its only potentially large entry is
+\[
+ \sqrt{v/t}\,|\sin(k\theta)|\le k\sqrt{v/t}\,|\sin\theta|\le 2k,
+\]
+using the sine addition formula. Diagonalization gives the same bound on the full
+Euclidean state. On survival to the beginning of row $j+1$, summing the earlier
+propagated errors gives RMS at most $K(1+j)^2\epsilon$ for the normalized state,
+with the survival indicator inside the norm. For clarity, let $M_j$ be a mark in any
+of the eight probes in
+iteration $j$ and $E_j^-$ survival up to its start. With $\mathcal F_j^-$
+the past, the first-mark events are disjoint. Thus
+\[
+ \Pr\Big(\bigcup_{j=1}^m M_j\Big)
+ =\sum_{j=1}^m \E\big[\ind_{E_j^-}\Pr(M_j\mid\mathcal F_j^-)\big]
+ \le K\epsilon^2\sum_{j=1}^m j^4=O(m^5\epsilon^2).
+\]
+Indeed we first sum the eight conditional bounds from the probe test,
+then use the stopped norm on each shift. This calculation imposes no
+integrability condition after the first mark. On survival the RMS contribution to
+the final mean is bounded by $K\sqrt t\,\epsilon$ by the weighted sum in
+\eqref{eq:cosine-filter}. The unmarked entropy charge is at most $K(\epsilon^2+d e^{-2cm})$.
+
+Choose initial variance $t_0=d^{2A+4}$, use the first $J$ steps reaching $t_J\le
+d^{-2A-4}$, and start at $N(0,t_0I)$. Then $J=O_A(L)$. The initial comparison costs
+at most $\sqrt{2d/(4t_0)}$ by mixing Gaussian translations. The final comparison
+costs at most $d\sqrt{t_J}/2$ by the translation argument of
+Section~\ref{sec:stepnew}. Taking $m=\lceil K_A L\rceil$ large, \eqref{eq:switched-law} gives
+error
+\[
+ O_A(d^{-A}+\sqrt J\,\epsilon+Jm^5\epsilon^2)
+ =O_A(d^{-A}+\epsilon\sqrt L).
+\]
+The last step uses $\sqrt J m^5\epsilon=O_A(L^{11/2-8})$. There are $8mJ$ calls.
+This gives the algorithmic assertion of Theorem~\ref{thm:gaussian}.
+At fixed TV take $A=1$ even for zero error. For the risk comparison
+when $\epsilon\ge d^{-C}$ take $A>C$. In this construction the symmetry of a
+Gaussian affine score cancels the extra jitter exactly. Formula \eqref{eq:rotation} need
+not preserve a non-Gaussian marginal.
+
+\subsection{What can a common field hide?}\label{sec:gaussfloor}
+
+A fixed field can conceal a small change of mean in each of several
+spectral bands. This is a Gaussian version of the multiscale
+accumulation mechanism in \cite[Proposition J.2]{wang} and in the
+oscillatory construction of Section~\ref{sec:floor}.
+Use known eigenvalues $\lambda_j=2^j$ for $0\le j<k=\lfloor\log_2(d)/2\rfloor$ and
+ones elsewhere. Take means $\pm b$ with $b_j=(\epsilon/2)\sqrt{\lambda_j}$ on these
+coordinates, zero elsewhere. The trace and mean-square budget together are at most
+$2d$ eventually. Give both targets the centered Gaussian's exact field. At added
+variance $v$ its normalized squared error is
+\[
+ \tfrac14\epsilon^2\sum_j \frac{v\lambda_j}{(\lambda_j+v)^2}\le\epsilon^2
+\]
+by summing the two geometric series of $\min(v/\lambda_j,\lambda_j/v)$. The laws of
+every transcript coincide. Projection onto the whitened mean direction separates
+target half-space probabilities by $2\Phi(\epsilon\sqrt{k}/2)-1$, where $\Phi$ is
+the standard Gaussian distribution function. This is at least a constant times
+$\min(1,\epsilon\sqrt k)$ by integrating the normal density. Half this discrepancy
+is unavoidable. The OU covariance of all the Gaussians used above is
+$e^{-2a}\Sigma+(1-e^{-2a})I\succeq I$.
+
+Taking $\kappa=d^{1/4}$ in Theorem~\ref{thm:adaptive}
+proves the cap lower bound. The two-orbit construction and the
+preceding mean pair now prove Theorem~\ref{thm:gaussian}.\qed
+\subsection{Gaussian risk with an arbitrary finite budget}\label{sec:gaussrisk}
+
+Allowing a large cap separates the ambiguity of the field from the cost
+of making a draw. A finite testing argument extends the risk comparison
+to all positive precisions. It gives no useful bound on the number of
+calls outside the range in Theorem~\ref{thm:gaussian}.
+
+\begin{proposition}\label{prop:risk}
+For the Gaussian class $\mathcal G_d$ of Theorem~\ref{thm:gaussian},
+the infimum over finite caps of the worst-case TV risk is
+$\Theta(\min\{1,\epsilon\sqrt L\})$, uniformly for $0<\epsilon\le1$
+and all sufficiently large $d$.
+\end{proposition}
+\begin{proof}
+The lower bound is the mean pair above. For the upper bound assume
+$\epsilon\sqrt L$ smaller than a sufficiently small absolute constant.
+Write $P[v]$ for convolution with a Gaussian of variance $v$ and
+$S_{P,v}$ for its score. Use $v=1,2,4,\ldots,U$, with $U$ the first
+dyadic number at least $d^3$. Define the discrepancy of a candidate $Q$ by
+\[
+ D_v(Q)=\E_{Q[v]}\min\{1,v|\widehat s_{v/2}-S_{Q,v}|^2\}.
+\]
+The true law $P$ has $D_v(P)\le\epsilon^2$. There is a public finite
+net of candidates in $\mathcal G_d$ with a member satisfying
+$D_v(Q)\le 2\epsilon^2$ at all the grid points. Indeed the parameter
+space is compact. At any one of the finitely many variances, the
+change in discrepancy under a parameter perturbation is bounded by
+the TV change of the smoothed law plus twice the mean norm of the
+change of the normalized affine score under the old law. This uses the
+$2$-Lipschitz property of $\min(1,|z|^2)$. Both terms tend uniformly
+to zero by Gaussian continuity on the compact parameter space, independently
+of the field. For every net member and level estimate the expectation by
+independent draws from that known Gaussian. Bounded variance, Chebyshev
+and a finite union bound give a deterministic sample size ensuring
+simultaneous accuracy $\epsilon^2$ except with probability $\epsilon$.
+Minimizing the largest estimated loss gives $D_v(Q)\le4\epsilon^2$
+at every node on this event. Draw independently from the selected law.
+
+To compare the two laws put
+\[
+ H(v)=\KL(P[v]\Vert Q[v]),\qquad
+ J(v)=v\E_{P[v]}|S_{P,v}-S_{Q,v}|^2.
+\]
+If $\TV(P[v],Q[v])\le1/48$ at a node, then $J(v)\le K\epsilon^2$.
+Indeed the normalized score difference under $P[v]$ is an affine
+Gaussian vector whose fourth norm moment is at most $3J(v)^2$ by
+diagonalization. For $J(v)>0$ the chance its squared norm is at least
+$J(v)/2$ is at least $1/12$ by Cauchy--Schwarz. The measure with
+density the minimum of the two densities therefore gives this event
+mass at least $1/16$. On that event one of the two normalized errors
+has squared norm at least $J(v)/8$. Integrating both clipped losses
+gives $\min(1,J(v)/8)/16\le 5\epsilon^2$, as claimed.
+
+It remains to justify overlap at successively smaller variances. Write
+$P=N(b,A)$, $Q=N(c,B)$ and $A_v=A+vI$, $B_v=B+vI$. Direct differentiation
+of the Gaussian entropy formula and expansion of the scores give
+\[
+ -2vH'(v)=J(v)
+ =v\big(\|B_v^{-1}(A-B)A_v^{-1/2}\|_F^2+
+              |B_v^{-1}(b-c)|^2\big).
+\]
+All eigenvalues of $A,B$ are in $[1,2d]$. Hence
+$J(v)\le 8J(u)$ for $u/2\le v\le u$,
+$J(v)\le8vJ(1)$ for $0<v\le1$, and
+$J(v)\le8(U/v)J(U)$ for $v\ge U$. For example, to compare the first
+term with its value at $u$ multiply on the left by $B_v^{-1}B_u$
+and on the right by $A_u^{1/2}A_v^{-1/2}$. No simultaneous eigenbasis
+is needed. Also $H(\infty)=0$ in the limiting sense, and
+$J(U)=O(d/U+d^2/U^2)$ by the trace and mean bounds. Thus $H(U)=o(1)$,
+giving the initial overlap by Pinsker's inequality. After the estimate
+on $J(U)$ from the clipped losses, integration from infinity gives
+$H(U)=O(\epsilon^2)$. Each subsequent octave adds at most
+$K\epsilon^2$ using its upper node. Since there are $O(L)$ octaves,
+Pinsker continues to give overlap at every node for the chosen
+small constant in $\epsilon\sqrt L$. Integrating down to zero gives
+$H(0)=O(L\epsilon^2)$. The exceptional probability $\epsilon$ in the
+finite test adds at most $\epsilon$ to TV, proving the assertion.
+\end{proof}
+
+\paragraph{A zero-gap variant.} An independent, publicly specified coordinate with
+density $x^2\varphi(x)$, $\varphi$ standard normal, may be appended in the regular
+heat-path problem. Its heat density is $\varphi_v(x)(x^2+2tv)/v^2$ with $\varphi_v$
+the variance-$v$ normal density, $v=1+2t$. Its log-Hessian multiplied by $t$ is
+bounded in modulus by $t/v+1/v\le1$. The clipped ramp from $-1$ at $-b$ to $1$ at
+$b$ has Dirichlet energy $O(b)$ and variance tending to one, so no positive
+Poincar\'e constant in the spectral-gap convention is possible. Lower-bound
+simulations supply the extra exact score freely. In the Gaussian upper algorithm
+draw that coordinate independently from its correct noisy law for each probe and
+ignore its reply, then sample its clean law independently at output. The marginal
+error calculation remains valid on averaging that fresh coordinate. This extension
+concerns the heat bound, since the OU Hessian diverges near zero time.
+
+\section{Approximating the endpoint of a prescribed trajectory}\label{sec:trajectory}
+
+Could we reach the Gaussian query bound just by improving quadrature?
+Consider an experiment in which locating a point on the true trajectory
+costs nothing. Even if all the nodes are chosen after seeing the path,
+a stable scalar formula for its coupled endpoint can require more than
+quadratically many observations in $L$. This experiment fixes a coupling,
+while the sampling problem specifies only a law.
+For a standard Gaussian seed $U\in\R^d$, use the probability flow $X'(t)=-s_t(X(t))$
+with $X(t)/\sqrt{2t}\longrightarrow U$ at infinity. The smooth product laws used
+below have an explicit such flow. Suppose one tries to approximate its endpoint
+using the vector
+\begin{equation}\label{eq:representation}
+ B+c_0 U+\sum_{i=1}^q c_i\,\sqrt{2t_i}\,s_{t_i}(X(t_i)),\qquad t_i>0.
+\end{equation}
+Here $B$ may be any offset constant within each group of identically distributed
+coordinates of the construction. The times, scalars and group offsets can all depend
+on the realization, with $|c_0|+\sum |c_i|\le d^K$. Giving the velocities on the
+true path for free at the selected times isolates the representation problem. No
+assertion is made that a score query alone finds those points.
+
+\begin{theorem}[Endpoint approximation with exact trajectory access]\label{thm:traj}
+For every fixed $K\ge3$ and all large $d$, there is a centered product law of
+translated and rescaled two-normal mixtures with OU score Jacobian norm at most one
+and second moment at most $2d$ such that, with probability $1-o(1)$ over $U$, every
+\eqref{eq:representation} within Euclidean error $d^{1/20}$ of $X(0)$ needs
+\[
+ q\ge c_K(\log d)^{5/2}.
+\]
+On these same laws deterministic choices in \eqref{eq:representation} with $B=0$ and $q=O(L^{5/2})$ give RMS error $o(1)$.
+\end{theorem}
+
+The reason for the extra half power is that a rare starting coordinate can traverse
+a range of order $\sqrt L$ in posterior log odds. Many independent copies force
+accuracy there. The proof extracts a family of translated logistic functions, then
+constructs a function that annihilates all the selected observations at once.
+
+\subsection{The scalar flow}
+
+Start in local physical units with a mixture of $N(-a/2,1)$ and $N(a/2,1)$ of odds
+$e^{-b}$ for the positive center. Write $f(z)=g(z)-1/2$ with $g$ from
+Section~\ref{sec:sharp}. Its mean is $a f(-b)$. Subtract this mean and multiply by
+$\sqrt S$, where $S$ is the block variance scale. Put
+\begin{equation}\label{eq:logistic-flow}
+ r=(1+2t/S)^{-1/2},\quad \zeta=a^2,\quad l=aU_j,\qquad
+ u(0)=l,\quad u'(r)=\zeta f(r u(r)-b),\qquad 0\le r\le1.
+\end{equation}
+Then the physical coordinate and its normalized score are
+\begin{equation}\label{eq:observed-velocity}
+ \begin{aligned}
+ X_j(t)&=\frac{\sqrt S}{a}\left(\frac{u(r)}r-\zeta f(-b)\right),\\
+ \sqrt{2t}\,s_t(X(t))_j&=\frac{\sqrt{1-r^2}}a\,V(r),
+ \qquad V(r)=-u(r)+\zeta r f(r u(r)-b).
+ \end{aligned}
+\end{equation}
+The posterior log odds at local uncentered position $x$ are $ar^2x-b$, so
+\eqref{eq:observed-velocity} follows by differentiation of the Gaussian mixture and $dr/dt=-r^3/S$.
+In particular these formulas solve the stated flow. To verify the marginal condition
+at infinity, the variable $a r x$ under the uncentered noisy law has distribution
+$aZ\pm\zeta r/2$ with the given weights. As $r\downarrow0$ it converges to $aZ$. Its
+density solves the continuity equation with velocity $\zeta f(r u-b)$, the posterior
+average of the two constant component velocities. The flow in \eqref{eq:logistic-flow} is
+globally Lipschitz on $[0,1]$ and transports this initial density by the same
+Jacobian argument as in Section~\ref{sec:stepnew}. This verifies the marginal law
+also at the clean endpoint.
+
+\subsection{One product law and uniform interpolation}
+
+Fix $D=10^4(K+3)$, $\rho=e^{-D}$, $\lambda=.01\sqrt{\rho L}$, $m=\lceil L/100\rceil$
+and $\delta=d^{-1/20}$. The very small constants simply permit polynomially large
+coefficients. Use the scales
+\[
+ S=2^j,\quad 0\le j\le\lfloor L/(4\log 2)\rfloor.
+\]
+At each scale take equally spaced $\zeta$ at the $m+1$ points of $[\rho,2\rho]$
+including its ends. Take $b$ on a mesh of spacing $\delta$ covering
+$[-3\lambda-1,3\lambda+1]$ (include one extra point if needed). For each triple
+$(S,\zeta,b)$ allocate $\lfloor\sqrt d\rfloor$ independent copies. Pad with
+independent standard normals. The number allocated before padding is $O(d^{11/20}
+L^{5/2})$ and their total second moment is $O(d^{4/5}L^{5/2})=o(d)$. The OU
+observation of each coordinate has within-component variance $v=1-e^{-2h}+S
+e^{-2h}\ge1$ at OU time $h$. Its log-Hessian is $-1/v$ plus the posterior variance
+of the component center divided by $v^2$, the latter at most $\zeta/(4v)$. This
+proves the promises.
+
+Consider the event that in every triple, around each $l_*=0,\lambda$, each of the intervals
+\[
+ [l_*+p\delta,l_*+(p+1/3)\delta],\qquad
+ 1\le p\le k,\qquad k=\lceil 40(K+3)\rceil,
+\]
+contains at least $d^{2/5}$ of the values $l=aU_j$. Its probability tends to one.
+The Gaussian density in each interval is at least $d^{-1/100}$ eventually, since
+$\lambda^2/\zeta\le10^{-4}L$ and $\rho$ is fixed. Thus the expected count is at
+least a constant times $d^{.44}$. The variance is at most the mean, and a union
+bound with Chebyshev over $O_K(d^{.05}L^{5/2})$ intervals suffices.
+
+Fix a realization on this event, and any candidate \eqref{eq:representation} with the stated
+accuracy. From now on hold all its times and coefficients fixed. For each triple
+multiply the coordinate residual by $a/\sqrt S$. Up to a sign, this is
+\begin{equation}\label{eq:interpolation-offset}
+ E(l,b,\zeta)-aB_{\rm group}/\sqrt S,\quad
+ E=u(1)-\zeta f(-b)-c_0 l/\sqrt S-\sum_i w_i V(r_i),
+ \quad w_i=c_i\sqrt{1-r_i^2}/\sqrt S .
+\end{equation}
+Here $r_i=(1+2t_i/S)^{-1/2}$ and $\sum |w_i|\le d^K$. In each of the above intervals
+at least one residual is at most $d^{1/20-1/5}=d^{-.15}$ in modulus by the global
+error budget. The multiplier is at most one.
+
+We spell out the extrapolation so that bounds for a fixed choice of times do not
+require a union bound over algorithms. For $|l-l_0|,|b-b_0|\le1/10$ at real
+$l_0,b_0$ and $|\zeta|\le1/100$, the integral equation \eqref{eq:logistic-flow} contracts on
+$\|u-l\|_\infty\le1/10$ in complex continuous functions. Indeed
+$|\operatorname{Im}(ru-b)|\le .3$ there, and $|f|,|f'|\le2$ in this strip, directly
+from the exponential formula. Iterating from the constant $l$ proves analyticity by
+uniform convergence. On the relevant disks $E$ is bounded by $O_K((1+\lambda)d^K)$.
+
+At each grid value of $b,\zeta$, interpolate separately in $l$ to $0,\lambda$ from
+the $k$ selected residuals near each. The constant offset cancels on subtracting the
+two results. The Lagrange norms are bounded in terms of $k$ alone by separation
+$2\delta/3$ and distance $O_k(\delta)$. The interpolation errors for $E$ are
+$O_K((1+\lambda)d^K\delta^k)$ by Cauchy's derivative bound and real interpolation on
+these intervals. Applying the same order of interpolation in $b$ from adjacent grid
+points now gives
+\[
+ |E(\lambda,b,\zeta)-E(0,b,\zeta)|\le d^{-.14}
+ \quad (|b|\le3\lambda)
+\]
+at all the $\zeta$ nodes, for sufficiently large $d$.
+
+For the derivative in $\zeta$ at zero, interpolate in $\zeta$ at the $m+1$
+prescribed nodes. On $|\zeta|\le\rho$ the absolute sum of cardinal polynomials is at
+most $(6e)^m$. Indeed, each numerator is at most $(3\rho)^m$, each denominator is
+$(\rho/m)^m j!(m-j)!$, and we sum using $m!\ge(m/e)^m$. Thus the derivative
+functional costs at most $(6e)^m/\rho$ by Cauchy's formula. The Taylor polynomial of
+degree $m$ at zero has the exact derivative, and its residual at the nodes is
+$O_K((1+\lambda)d^K(200\rho)^{m+1})$ by the analytic disk above. Together these give
+derivative error at most $d^{-1/10}$ eventually. The bound holds even when the
+offsets were chosen from the realization since the subtraction was done before this
+extrapolation.
+
+Differentiating \eqref{eq:logistic-flow} at zero gives $\partial_\zeta u(r)=\int_0^r f(l
+s-b)\,ds$. Define the linear functional
+\[
+ \mathcal E(h)=\int_0^1 h(s)\,ds-h(0)
+     -\sum_i w_i\left(r_i h(r_i)-\int_0^{r_i} h(s)\,ds\right).
+\]
+We have proved for each scale
+\begin{equation}\label{eq:translated-logistic}
+ |\mathcal E(g(\lambda\,\cdot-b))|\le d^{-1/10}
+           \qquad (|b|\le3\lambda).
+\end{equation}
+Indeed the velocity derivative at $l=0$ is zero and the functional kills constants.
+This extraction used only the individual coordinate formulas and the simultaneous
+count event.
+
+\subsection{A test that cancels arbitrary signed coefficients}
+
+Products of squared hyperbolic tangents and the logarithmic integral
+below are classical tools for quadrature in a strip
+\cite{sugihara,goda}. In particular, \cite[Proposition 2.2 and Remark 2.3]{goda}
+discuss adaptive nodes. Here the functional contains \emph{integrals}
+ending at the nodes. A function vanishing there would leave those
+terms untouched. We will use a primitive to cancel them as well.
+Fix a scale. Call a node local if $1/4\le r_i\le3/4$, and let $q_S$ count those
+nodes with repetitions. We may assume $q\le L^3$, as otherwise the conclusion holds
+already. We show $q_S\ge c_K L^{3/2}$.
+
+Put $A=100(K+3)$, $a_*= \pi/\lambda$, and for complex $z$ define
+\[
+ \psi(z)=e^{-A L(z-1/2)^2}
+        \prod_i \tanh^2\!\left(\lambda(z-r_i)/8\right),\qquad
+ H(z)=\int_0^z\psi(w)\,dw .
+\]
+In the closed strip $|\operatorname{Im}z|\le a_*$ every hyperbolic factor has
+modulus at most one, since $|\tanh(x+iy)|\le1$ for $|y|\le\pi/4$. There are no poles
+there. The Gaussian costs a constant $e^{A L a_*^2}$ depending only on $K$ and
+retains its real decay. Hence $H$ is well defined and uniformly bounded in this
+strip by integrating along the real and then the vertical segment. On $[0,1]$ set
+$h_0=H+s\psi$. Then
+\[
+ h_0(0)=0,\quad \int_0^r h_0(s)\,ds=rH(r),\quad
+ r h_0(r)-\int_0^r h_0(s)\,ds=r^2\psi(r).
+\]
+Thus $\mathcal E(h_0)=H(1)$ exactly, regardless of the weights.
+
+To apply \eqref{eq:translated-logistic} we need decaying boundary data. Put
+\[
+ \chi(z)=\sqrt{AL/\pi}\int_{-1}^{2}e^{-AL(z-u)^2}\,du,\qquad
+ h(z)=\big(H(z)+z\psi(z)\big)\chi(z).
+\]
+On $[0,1]$, $\|h-h_0\|_\infty=O_K(e^{-AL/2})$ by Gaussian tails. The two integrals
+of $|h(t\pm i a_*)|$ over the real axis are $O_K(1)$ and their parts on $|t|>3$ are
+$O_K(e^{-AL/2})$, by the same real Gaussian bound on the strip and the uniform bound
+for $H$. For real $s$ we have
+\begin{equation}\label{eq:residue-strip}
+ h(s)=\frac{\lambda}{2\pi i}\int_\R
+     \big(h(t+i a_*)-h(t-i a_*)\big)\,g(\lambda(s-t))\,dt.
+\end{equation}
+To verify this, integrate $h(z)/(1-e^{\lambda(z-s)})$ on the rectangle with
+horizontal sides at $\pm i a_*$, then send the vertical sides to infinity. The sole
+pole in the strip has residue $-h(s)/\lambda$. Both horizontal denominators become
+$1+e^{\lambda(t-s)}$, giving \eqref{eq:residue-strip} with the displayed sign.
+
+The functional has uniform-norm bound at most $2+2d^K$. Applying \eqref{eq:translated-logistic} inside
+\eqref{eq:residue-strip} with $b=\lambda t$ on $|t|\le3$, bounding the tails and the cutoff cost
+separately, gives
+\begin{equation}\label{eq:integral-test}
+ 0\le H(1)\le O_K\big(\lambda d^{-1/10}
+                  +(1+\lambda)d^K e^{-AL/2}\big)\le d^{-.08}.
+\end{equation}
+
+For the reverse estimate fix $0<\gamma<1/8$ with $A\gamma^2<.01$, and use
+$I=[1/2-\gamma,1/2+\gamma]$. Each local node costs at most $C/\lambda$ in
+$\int_I-\log\tanh^2(\lambda(s-r_i)/8)\,ds$, since $-\log\tanh^2 x$ is integrable on
+the real axis (a logarithmic singularity at zero and exponential decay at infinity).
+Each other node has distance at least $1/8$ from $I$ and costs $O(e^{-\lambda/32})$.
+Jensen's inequality on $I$ yields
+\[
+ H(1)\ge 2\gamma\exp\left(-AL\gamma^2
+          -\frac{C q_S}{2\gamma\lambda}
+          -O_\gamma(L^3 e^{-\lambda/32})\right).
+\]
+Since $\lambda$ is a positive constant times $\sqrt L$, this contradicts
+\eqref{eq:integral-test} whenever $q_S\le c_K L^{3/2}$ for sufficiently small $c_K>0$. A node
+can be local only for $7/18\le t_i/S\le15/2$, hence is counted at most six times
+over the dyadic scales. Summing proves the lower bound in Theorem~\ref{thm:traj}.
+
+\subsection{Matching representation with access to the true velocities}
+
+For these centered laws start the integral at $t_+=d^4$ and stop at $t_-=d^{-4}$. In
+\eqref{eq:logistic-flow}, $|u(r)-l|\le\zeta r/2$ and $|f'|\le1/4$ on the real line. Hence
+\[
+ |u(r)-l-\zeta r f(-b)|\le C\zeta r^2 (|l|+\zeta).
+\]
+By \eqref{eq:observed-velocity} the per-coordinate RMS difference between $X_j(t_+)$ and
+$\sqrt{2t_+}U_j$ is $O(S/\sqrt{t_+})$, using $\sqrt S/r=\sqrt{S+2t_+}$. The same
+estimate holds on the Gaussian padding with $S=1$. Summed in squared norm this is
+$o(1)$ in RMS. At the low end the total displacement is at most $\int_0^{t_-}\sqrt
+d\,dt=o(1)$ in RMS by the curvature and Fisher bounds.
+
+On each octave use $O(\sqrt L)$ panels as in \eqref{eq:flow-remainder}, splitting a last partial
+octave as necessary. On each panel integrate the true velocities directly with a
+positive rule exact on polynomials of degree below $m=\lceil K_2 L\rceil$ and at
+most $m+1$ nodes. For existence, the vector of the first $m$ monomial integrals
+under uniform probability belongs to the convex hull of the evaluation vectors, by
+Riemann sums and compactness. Any convex combination of more than $m+1$ vectors
+reduces by an affine dependence, decreasing some weight to zero, so the hull is
+compact. Restore the panel length in the weights. Equation \eqref{eq:flow-remainder} gives RMS
+error $d^{-5}$ times the panel length in local units by choosing constants
+sufficiently large. Physical rescaling costs at most $\sqrt{t_+}$ and summing costs
+$O(L)$ in local lengths. With $X'(t)=-s_t(X(t))$ the integral from $t_-$ to $t_+$ of
+the score is added to the high start. The sum of absolute normalized coefficients is
+at most a constant times $\sum_{\rm octaves}\sqrt{\text{lower endpoint}}=O(d^2)$,
+including the start up to a constant. This fits $d^K$ for large $d$. The count is
+$O(L^{5/2})$.
+
+In particular a universal, stable scalar quadrature on \emph{one exact trajectory}
+cannot by itself prove the desired $O(L^2)$ upper bound. A sampler may use different
+trajectories, query at other states, mix in additional randomness, process
+coordinates nonlinearly, or produce a different coupling with the same target law.
+Theorem~\ref{thm:traj} does not control those choices. The upper sampler in
+Section~\ref{sec:stepnew} also has to find its query points, which accounts for the
+gap between its cost and \eqref{eq:representation}.
+
+\section{Sampling by scalar updates from one Gaussian vector}\label{sec:linear}
+There is also a consequence for algorithms that query \emph{their own states}, with
+TV as loss. The restrictions in this section are substantial. The argument gives a
+tradeoff between the number of calls and the coefficients after eliminating the
+Gaussian part of the score.
+
+Let $G\sim N(0,I_d)$ be the only starting vector. A query vector, and also the final
+output, is a scalar linear combination of $G$ and previous response vectors. Earlier
+states can be substituted out. Scalars, times, stopping and the choice of
+combination can depend arbitrarily on the entire history and private randomness. No
+deterministic vector, fresh vector or coordinatewise transformation may be
+introduced into the span. Write the response in units $\sqrt{2t_i}\widehat
+s_{t_i}(x_i)$.
+
+Here is the coefficient condition in terms of an elementary linear elimination.
+Freeze the realized scalar coefficients. Keep all input rows and the final output,
+with $t_{\rm out}=0$. For a hypothetical base variance $S$, substitute for each
+reply
+\[
+ -\frac{\sqrt{2t_i}}{S+2t_i}x_i+e_i
+\]
+and eliminate the triangular system, treating $e_i$ as formal vector inputs. Define
+$A_j(S),B_{ji}(S)$ by the resulting identity
+\begin{equation}\label{eq:elimination}
+ \frac{x_j}{\sqrt{S+2t_j}}=A_j(S)G+\sum_{i<j} B_{ji}(S)e_i .
+\end{equation}
+A sufficient condition for the result below is $|B_{ji}(S)|\le K$ for an absolute
+constant, for every history and tested dyadic $S$. In fact only the coefficients
+from and to rows passing the empirical test on successful runs enter the proof. This
+condition concerns the joint effect of earlier responses on later states. Bounding
+just the coefficients of consecutive steps does not imply it.
+
+The tested scales are $S=2^j$ for $0\le j\le\lfloor L/(4\log 2)\rfloor$.
+We write $\calR$ for the inputs retained by the empirical test below
+and $\calR^+=\calR\cup\{\out\}$, with $\out$ the output row, ordered last.
+Set $r_i=(1+2t_i/S)^{-1/2}$ and
+\[
+ q_S=\#\{i\in\calR:1/4\le r_i\le3/4\},\qquad
+ T_S=\sum_{i\in\calR}r_i\sqrt{1-r_i^2}
+          \max_{\substack{j\in\calR^+\\ j>i}}|B_{ji}(S)|.
+\]
+
+\begin{theorem}[One starting vector]\label{thm:linear}
+Fix $C>0$ and $K>0$. Under \eqref{eq:oracle} with positive allowed
+error $d^{-C}$, algorithms of the above form with
+$|B_{ji}(S)|\le K$ on every history require $\Omega_K(L^{7/3})$
+calls for worst-case TV at most $1/10$, for all sufficiently large $d$.
+This holds even on centered products with the OU and moment bounds
+of Theorem~\ref{thm:traj}.
+
+More generally, omit the coefficient bound and assume a query cap at
+most $L^3$. For all sufficiently large $d$ and every $L^{-1/3}\le\rho\le e^{-100}$,
+there is such a product, a legal field and an output test
+of true probability $1-o(1)$ such that, outside a seed event of
+probability $o(1)$, passing the test requires at every tested scale
+\begin{equation}\label{eq:frequency-alternative}
+ q_S\ge cL\sqrt{\rho L}\qquad\text{or}\qquad T_S\ge cL/\rho .
+\end{equation}
+In particular a uniform bound on the weighted sums gives
+$\Omega(L^{5/2})$ calls. It suffices to impose this bound on the
+larger sums using all rows.
+\end{theorem}
+
+The range of $\rho$ becomes nonempty only at $L\ge e^{300}$.
+This is an asymptotic statement. The construction uses the positive
+error allowance and does not give a converse for exact scores.
+
+For example, a sufficient condition for the bounded-sum case is a decreasing
+schedule $t_1>\cdots>t_q>t_{q+1}=0$ with $|B_{ji}(S)|\le K(t_i-t_{i+1})/t_i$. In
+every dyadic band the sum of these fractional step lengths is at most two, and
+$r_i\sqrt{1-r_i^2}$ decays geometrically across bands on either side of $S$. One
+illustration is the scalar recursion $x_{i+1}=x_i+2(t_i-t_{i+1})\widehat
+s_{t_i}(x_i)$ on a schedule with $t_i/t_{i+1}\le 2$ before the last step and
+$t_q\le1$. Eliminating the Gaussian part multiplies each old state by
+$(S+2t_{i+1})/(S+2t_i)$. Hence
+\[
+ B_{ji}=\frac{2(t_i-t_{i+1})}{\sqrt{2t_i}}
+             \frac{\sqrt{S+2t_j}}{S+2t_{i+1}},
+\]
+which has the stated bound since $S\ge1$. This illustrates the condition without
+claiming that the recursion itself is an accurate sampler.
+
+\subsection{A field that reveals only marginally typical rows}
+
+Kou and Wang \cite[Section 3]{kw} use typicality to limit the
+information in a marginally accurate reply. Here the test must also
+force all retained rows to follow common scalar quantiles.
+Use the construction of Section~\ref{sec:trajectory} with the new $\rho$,
+$\lambda=.01\sqrt{\rho L}$, and the same scales and $b$ mesh. This time take
+$m=\lceil L/1000\rceil$ and subdivide the $m$ equal $\zeta$ intervals of
+$[\rho,2\rho]$ equally further so all gaps are at most $\delta=d^{-1/20}$. For
+example subdivide each into $\lceil \rho/(m\delta)\rceil$ pieces. Keep $\lfloor\sqrt
+d\rfloor$ copies of each triple. There are $O(d^{1/10}L^{3})$ triples. The total
+allocated dimension times the largest scale is $O(d^{.85} L^3)=o(d)$, and the proof
+of the OU promise is unchanged.
+
+For a point at a given level, test in every triple whether its coordinate empirical
+CDF differs everywhere by at most $d^{-1/10}$ from the corresponding true scalar
+CDF. On passing, the field returns the whole exact reply. On failing, in every
+triple it returns the Gaussian score $-x/(S+2t)$ with that triple's within-component
+scale $S$, and on the padding the standard Gaussian prior's noisy score. This choice
+keeps \eqref{eq:elimination} unchanged through a failed row, with its residual set to zero.
+The output test is the same comparison at time zero. This is Borel, for instance by
+testing rational thresholds. Under the true marginal, failure is exponentially small
+in a positive power of $d$, uniformly for each fixed level. To see it, apply the
+bounded-variable tail bound to indicators at quantiles spaced by at most
+$d^{-1/10}/3$ in probability and use monotonicity between quantiles. For $n$
+independent indicators the two-sided average deviation at distance $u$ costs at most
+$2e^{-2nu^2}$, since the second derivative of each centered log moment generating
+function is a tilted variance at most $1/4$. Sum over all triples and thresholds. At
+every point the difference between the normalized true and fallback replies per
+coordinate is at most $a\sqrt{2t S}/(S+2t)\le a/2$ by the posterior center formula,
+and zero on the padding. Thus the normalized squared error in \eqref{eq:oracle} is
+at most $d$ times the failure probability. This suffices for any fixed $C$
+eventually.
+
+The empirical CDFs of the starting coordinates in every triple are also within
+$d^{-1/10}$ of the standard normal CDF with probability $1-o(1)$. Fix this event.
+Suppose that the output passes. Keep the full elimination \eqref{eq:elimination} and set the
+formal residuals of failed probes to zero. Treat the entire realized list of scalars
+and times as fixed, including any dependence on failures. The construction only
+needs the empirical CDFs of the actual retained trials, so there is no probability
+union bound over decision rules.
+
+\subsection{Small total response forces monotonicity}\label{sec:monotone}
+
+Fix one scale $S$. Use
+$v_i=r_i\sqrt{1-r_i^2}$,
+$M_i=v_i\max_{j\in\calR^+,\,j>i}|B_{ji}|$ for $i\in\calR$ and
+$T=T_S=\sum_{i\in\calR}M_i$. Assume $T\le c_0 L/\rho$ for a small
+absolute $c_0$. All row estimates in this subsection, including those
+on $A_j,P_j,Q_j$, range over $j\in\calR^+$ only. A failed input can
+have an arbitrarily large coefficient of $G$. Its Gaussian reply
+remains part of the full elimination \eqref{eq:elimination}.
+For a given triple write $h_j(z)$ for the normalized row $x_j/\sqrt{S+2t_j}$ as a
+function of the scalar starting value $z$. This uses the scalar coefficients frozen
+above, with $r_{\rm out}=1$. The true normalized Gaussian residual in \eqref{eq:elimination}
+at a retained input is the posterior center term. Explicitly, $a=\sqrt\zeta$ and
+\begin{equation}\label{eq:retained-recursion}
+ h_j(z)=A_j z+\sum_{\substack{i\in\calR\\i<j}}B_{ji}a v_i
+ \left[f\left(a r_i h_i(z)+\zeta r_i^2 f(-b)-b\right)-f(-b)\right].
+\end{equation}
+Indeed the centered observation is translated by $\sqrt S a f(-b)$ to evaluate the
+uncentered posterior. This formula defines smooth scalar functions also at
+unobserved seeds and parameters. Its values at the actual starting coordinates agree
+exactly with the recorded rows. The empirical test justifies this use of exact
+scores for the entire retained vector. When varying a scalar argument in
+\eqref{eq:retained-recursion} the whole pass pattern stays frozen, including the zero residuals of
+failed probes.
+
+All retained and output coefficients $A_j$ are $O(1+T)$. Indeed, in any one group
+some coordinate has $1\le z\le2$ and $|h_j(z)|\le5$, by the two empirical bounds and
+the Gaussian mixture tails. The sum in \eqref{eq:retained-recursion} is at most $a T$. The true
+normalized observation in a triple is a standard normal shifted by one of two values
+of modulus at most $a$.
+
+We give quantitative derivative bounds for \eqref{eq:retained-recursion}. Take the domain
+$|z|\le\sqrt L$, $\rho\le\zeta\le2\rho$, $|b|\le3\lambda+1+\delta$. There $|h_j|\le
+O((1+T)(1+\sqrt L))$ directly. Since $1/\rho\le L^{1/3}$, all these bounds are
+polynomial in $L$. Let $P_j$ be the maximum of the suprema of the absolute first
+derivatives with respect to $z,b,\zeta$. Using $|f'|,|f''|\le1$ and $a'=1/(2a)$ with
+respect to $\zeta$ gives
+\[
+ P_j\le L^{K_0}+2\rho\sum_{\substack{i\in\calR\\i<j}}M_iP_i,\qquad
+ \max_j P_j\le L^{K_0}\exp(2\rho T)
+\]
+for a fixed $K_0$ and sufficiently large $L$. The first term absorbs all derivatives
+leaving $h_i$ undifferentiated, including the sum of their coefficients. The second
+bound follows by comparison with the product $\prod_{i\in\calR}(1+2\rho M_i)$. For
+$Q_j=\sup|\partial_z^2 h_j|$ the chain rule gives
+\[
+ Q_j\le (2\rho)^{3/2}T(\max_i P_i)^2+2\rho\sum_{\substack{i\in\calR\\i<j}}M_iQ_i .
+\]
+Thus, for example with $c_0=10^{-5}$, all $P_j,Q_j$ are at most $d^{.005}$ eventually.
+
+On each actual triple, $h_j'$ cannot vanish at any $|z_0|\le R=.15\sqrt L$.
+Otherwise the interval $[z_0,z_0+d^{-.04}]$ has empirical input mass at least
+$d^{-.055}$ eventually by the normal density there and the empirical bound. Taylor's
+theorem maps it to an interval of length at most $d^{-.075}$, whose empirical output
+mass is at most $d^{-.075}+2d^{-.1}$ by the density bound one. This is impossible.
+Thus each row is strictly monotone on $[-R,R]$. Its orientation
+$\sigma_j\in\{-1,1\}$ may at first depend on the triple.
+
+Write $\Phi$ for the standard normal CDF, and $F_j$ for the true normalized scalar
+CDF at this row and triple. On the central interval, monotonicity and the two
+empirical bounds give
+\[
+ |F_j(h_j(z))-\Phi(\sigma_j z)|\le 4 d^{-.1}+2\Phi(-R).
+\]
+Indeed the order comparison is exact on inputs in $[-R,R]$, and all inputs outside
+can be charged to the two tails. For decreasing order one uses left limits, with the
+same empirical bounds by continuity of the target. The right side is at most
+$d^{-.011}$ eventually. For $|z|\le .01\sqrt L+1$ the corresponding true quantile
+lies within $a$ of $\sigma_j z$. On a unit neighborhood of that quantile the mixture
+density is at least $d^{-.001}$ for large $d$. Consequently the row differs from the
+true quantile by at most $d^{-.009}$ there.
+
+The orientation is common across all triples at this scale, for each row separately.
+At $z=1$, opposite orientations give values separated by more than one, since
+$a\le\sqrt{2e^{-100}}$. On adjacent parameter grid points the first derivative bound
+gives a change at most $d^{.005}\delta=o(1)$. The grid is connected. This argument
+permits orientations to differ from row to row.
+
+\subsection{Extracting an evaluation formula}
+
+At $z=\lambda/a\le .01\sqrt L$ the quantile in the preceding argument is given by
+\eqref{eq:logistic-flow}--\eqref{eq:observed-velocity} with initial value $l=\sigma_j\lambda$. Indeed the scalar
+flow is increasing in its initial value. Write $u_\sigma$ for \eqref{eq:logistic-flow} with
+initial value $\sigma\lambda$. Substitute these quantiles into \eqref{eq:retained-recursion}
+\emph{only in the output row}, and multiply by $a$. The total replacement error is
+at most $a(1+2\rho T)d^{-.009}$. Hence at every grid point
+\begin{equation}\label{eq:quantile-test}
+ \left|u_{\sigma_{\rm out}}(1)-\zeta f(-b)-A_{\rm out}\lambda
+ -\zeta\sum_{i\in\calR} B_{{\rm out},i}v_i
+       \big[f(r_i u_{\sigma_i}(r_i)-b)-f(-b)\big]\right|
+ \le d^{-.008}.
+\end{equation}
+Here the signs $\sigma_i,\sigma_{\rm out}$, the coefficients
+$A_{\rm out},B_{{\rm out},i}$ and $\lambda$ are real and independent
+of $\zeta$ after freezing the history. The expression inside is analytic for
+$|\zeta|\le1/100$ and bounded by a polynomial in $L$ there by the contraction in
+Section~\ref{sec:trajectory}. Differentiate at zero by the $m+1$ original equally
+spaced $\zeta$ nodes. The error is at most
+\[
+ (6e)^m\rho^{-1}
+      \big(d^{-.008}+\operatorname{poly}(L)(200\rho)^{m+1}\big)
+ \le d^{-.004}
+\]
+eventually, since $m=\lceil L/1000\rceil$ and $\rho\le e^{-100}$. The derivative as
+a function of $b$ is Lipschitz with constant $O(1+T)$ by the formula below, so the
+$b$ mesh extends the estimate to the whole range with bound $d^{-.003}$. For
+$h(s)=g(\lambda s-b)$ the resulting functional is
+\begin{equation}\label{eq:signed-rule}
+ \left|\mathcal F(h)\right|\le d^{-.003},\quad
+ \mathcal F(h)=
+ \int_0^1 h(\sigma_{\rm out}s)\,ds-h(0)
+ -\sum_{i\in\calR} B_{{\rm out},i}v_i\big(h(\sigma_i r_i)-h(0)\big),
+ \qquad |b|\le3\lambda .
+\end{equation}
+There is no differentiated trajectory in the sum because of the explicit $\zeta$ factor in \eqref{eq:quantile-test}.
+
+Use \eqref{eq:residue-strip} directly for the decaying analytic test
+\[
+ h_*(z)=e^{-L(z-\sigma_{\rm out}/2)^2}
+      \tanh^2(\lambda z/8)\prod_{i\in\calR}\tanh^2(\lambda(z-\sigma_i r_i)/8).
+\]
+It vanishes at zero and every signed observation, so $\mathcal F(h_*)$ is just its
+integral on the indicated half interval, parametrized by $s\in[0,1]$. The horizontal
+boundary integrals are bounded by $O(e^{\pi^2 L/\lambda^2})=e^{o(L)}$ since
+$\lambda\ge .01 L^{1/3}$. The tails past $|t|=3$ are $O(e^{-5L})$ eventually. By
+\eqref{eq:residue-strip}, \eqref{eq:signed-rule} and $\|\mathcal F\|\le2+2T$, the integral is at most
+$d^{-.002}$. On the other hand the Jensen bound of Section~\ref{sec:trajectory} on
+the interval of radius $.01$ about $\sigma_{\rm out}/2$ gives a lower bound
+\[
+ .02\exp\left(-.0001 L-K_1q_S/\lambda-o(1)\right).
+\]
+The extra zero at zero and every node outside the local band cost
+$O((1+L^3)e^{-\lambda/32})=o(1)$. This forces $q_S\ge c\lambda L$ and proves
+\eqref{eq:frequency-alternative}.
+
+For $\rho=L^{-1/3}$ both thresholds in \eqref{eq:frequency-alternative} have order $L^{4/3}$. For each
+fixed $t_i>0$, $\sum_S v_i$ is bounded by an absolute constant, since
+$v_i=\sqrt{2t_i/S}/(1+2t_i/S)$ and the two tails over dyadic $S$ are geometric. Also
+$\sum_S q_S\le6q$. Thus bounded entries give $O((1+K)q)$ for the sum over scales of
+$q_S+T$, whereas \eqref{eq:frequency-alternative} requires $\Omega(L^{7/3})$. If $T$ itself is uniformly
+bounded, use constant $\rho=e^{-100}$ and sum the local counts. With an insufficient
+cap the numerical output passes with probability $o(1)$ whereas the true output
+passes with probability $1-o(1)$. This is the claimed TV separation. The proof is
+for positive allowed error, with no need for a uniform guarantee conditional on a
+random choice of level.
+
+\paragraph{Scope of the argument.} With several fresh directions the scalar function
+in \eqref{eq:retained-recursion} becomes a function of several Gaussian variables. A small derivative
+in one direction no longer implies that an interval of input mass maps into an
+excessively short interval. Even with one start, a large coefficient in \eqref{eq:elimination}
+need not violate the premise on marginal error. Neither of these restrictions
+follows from the full oracle model. Theorem~\ref{thm:linear} therefore gives a
+superquadratic lower bound for the specified algorithms only.
+
+\section{What can be hidden without a regular path?}\label{sec:nocut}
+
+The lower scale is part of the information available to a sampler.
+We first remove it entirely, then make it public and ask how many
+calls remain necessary. The two arguments use different forms of
+uncertainty. A continuous mixture can leave its centers unresolved
+even when all replies are exact. With a public smoothing scale, the
+fields below exploit the allowed error.
+
+\begin{theorem}[No lower scale]\label{thm:no}
+For every $d\ge1$ and every finite cap, the supremum TV risk of any
+sampler is one over smooth finite Gaussian mixtures of second moment
+at most $2d$, even with pointwise exact answers. With any positive
+allowance, centered spherical Gaussians of unknown variance already
+suffice.
+\end{theorem}
+\subsection{Masking a small variance with positive allowance}
+
+Fix $d$ and $\epsilon>0$. Even centered Gaussians $N(0,\lambda I)$, $0<\lambda\le1$,
+defeat any uniform finite cap when the clean scale is unknown and arbitrarily small.
+At added variance $t$ use the public reply $-x/t$ whenever
+\[
+ d\lambda^2/[t(\lambda+t)]\le\epsilon^2,
+\]
+and the true score otherwise. The left side is exactly the normalized squared error
+of the public reply. On the public transcript every finite list of queried variances
+has a strictly positive minimum almost surely (use infinity for the empty list). For
+each fixed tape the whole transcript eventually agrees as $\lambda\downarrow0$. The
+probability of disagreement tends to zero by bounded convergence. For the public
+output, the probability of the annulus $\lambda^{3/4}<|x|<\lambda^{1/4}$ tends to
+zero even with an atom at the origin. Under the target it tends to one by rescaling.
+This proves minimax risk one. The argument uses an unknown, arbitrarily small scale.
+
+\subsection{Exact answers for arbitrarily narrow mixtures}\label{sec:slices}
+
+We use the same algorithm, with the public bound $2d$, for every
+hidden width as it decreases to zero. Identifiability of a finite
+mixture from its entire distribution \cite{ys} is compatible with
+the following obstruction for a finite transcript.
+It suffices to work in one coordinate and append independent known unit Gaussians.
+Set $n=2q+1$. Draw centers $x_1,\dots,x_n$ independently uniformly in $(-1,1)$ and
+weights uniformly on the open probability simplex, independently. At width
+$0<\gamma\le1$ use the corresponding mixture of $N(x_i,\gamma^2)$. Give the sampler
+even the values of the noisy density and its derivative, from which it can compute
+the score. Write $\phi_s$ for the density of a centered one-dimensional Gaussian
+with standard deviation $s$. At each query $(y,t)$ with added variance $t>0$ the two
+values are linear in the weights. Fix the random tape. Suppress repeated calls by
+replaying the stored pair, and after stopping use distinct dummy pairs up to $q$
+fresh queries. One can choose the first unused pair on a fixed infinite list. These
+conventions also extend the decision rules to histories off the support of the
+experiment. We may take $q\ge1$, since a zero-call rule can ignore a call.
+
+Let $z\in\R^{2q}$ denote the successive fresh answers. For a fixed prospective $z$
+the $q$ query pairs are fixed, distinct, measurable functions of prefixes of $z$.
+Form an $n$-by-$n$ matrix $A_\gamma(x,z)$ with first row ones and the next pairs of
+rows obtained by evaluating at all $x_i$ the two functions
+\[
+ u\longmapsto\phi_{\sqrt{t+\gamma^2}}(y-u),\qquad
+ u\longmapsto (u-y)\phi_{\sqrt{t+\gamma^2}}(y-u)/(t+\gamma^2).
+\]
+At $\gamma=0$ use exactly the same construction, since all queried variances are positive.
+
+For any fixed distinct query pairs these functions together with one are linearly
+independent on $(-1,1)$. A relation extends by real analyticity to the whole line.
+First send $u$ to positive infinity to eliminate the constant. Among surviving pairs
+take the largest variance and, among ties, the largest $y$. Divide by that Gaussian.
+All the other affine multiples decay to zero, forcing the remaining affine
+polynomial to vanish. Repeat. Thus their evaluation vectors span the full space, and
+the square determinant is a nonzero real analytic function of the centers. Its zero
+set has Lebesgue measure zero. For the latter fact, in one dimension use isolated
+zeros, and induct in dimension by fixing one coordinate at a slice on which the
+function is not identically zero, then use Fubini and the one-dimensional assertion
+on all lines whose value on that slice is nonzero. The same proof gives full row
+rank for each prefix, including the first row alone. By Fubini this holds for almost
+every pair of centers and proposed past answers for each fixed $\gamma$.
+
+We give details of the adaptive density calculation to avoid differentiating a
+decision rule. Use $w_1,\ldots,w_{n-1}$ as free weight coordinates and substitute
+$w_n=1-\sum_{i<n} w_i$. At each prefix the past equations cut out an affine slice.
+Conditional on the past and centers, the remaining weights have uniform slice
+density there. This follows inductively by integrating in orthonormal coordinates of
+the slice. More explicitly, for a new block of rows, hold the past fixed, project
+their free-coordinate gradients onto the kernel of all earlier rows and call the
+resulting two-row matrix $B$. Change variables in its row span to the new answers.
+The volume factor is $1/\sqrt{\det BB^\top}$, with the other orthogonal coordinates
+still Lebesgue on the new slice restricted to the simplex. Initially the centers
+have a density. If they and the previous
+answers have a joint density, Fubini excludes the next rank exception
+before making this change of variables. The slice formula then gives
+a joint density including the new answers, closing the induction. The product of the
+block Jacobians in the denominator is the absolute determinant of the full
+free-coordinate row matrix by successive orthogonal elimination. Subtracting the
+last column of $A_\gamma$ from all the others identifies it with $|\det A_\gamma|$.
+In particular no derivative of a row with respect to earlier answers appears. The
+joint density of $(x,z)$ is therefore, with respect to Lebesgue measure,
+\[
+ \frac{(n-1)!}{2^n}1_{\{x\in(-1,1)^n\}}\,
+ \frac{1_{\{A_\gamma(x,z)^{-1}(1,z)^\top>0\}}}{|\det A_\gamma(x,z)|}.
+\]
+Set it to zero at singular matrices. All operations here can be chosen measurably by ordered orthogonalization.
+
+At almost every point carrying the $\gamma=0$ density, the determinant is nonzero
+and all solved weights are strictly positive. Holding $(x,z)$ fixed also holds all
+query pairs fixed. Hence the densities converge there to the zero-width density as
+$\gamma\downarrow0$. Their pointwise minimum with that density integrates to one in
+the limit by dominated convergence. This is TV convergence of the joint laws.
+Integrate over the random tape by bounded convergence, then apply the common output
+map.
+
+At zero width the conditional law of the centers given tape and answers has a
+density, so the output coordinate equals none of the centers almost surely. Its
+probability of lying within $\sqrt\gamma$ of any center tends to zero, and by the
+joint TV convergence the same holds for the actual output at width $\gamma$. A
+target draw lies in this union with probability tending to one. Averaging the
+instance-dependent TV tests proves the assertion for positive smooth widths. This
+result uses an unbounded range of hidden scales. It does not apply when a usable
+endpoint is fixed in advance.
+
+\subsection{A known smoothing scale and a clean curvature bound}
+
+\begin{theorem}[Search and precision costs]\label{thm:cutoff}
+Fix $C>0$. For all sufficiently large $d$ and
+$d^{-C}\le\epsilon\le1$, the following are necessary call counts
+for worst-case TV at most $1/10$ under \eqref{eq:oracle} at all levels.
+\begin{enumerate}
+\item If $P$ is an arbitrary law on $[-1,1]^d$ convolved with
+$N(0,\gamma^2 I)$ at the known $\gamma=1/d$, then
+$q=\Omega_C(\sqrt{dL}+dL^2\epsilon^2)$.
+\item There are absolute $K,c>0$ such that even for positive smooth
+densities proportional to $e^{-V}$ with
+\[
+ \|\nabla^2 V\|_{\op}\le K,\quad
+ x\cdot\nabla V(x)\ge c|x|^2-Kd,\quad \E_P|X|^2\le Kd,
+\]
+one needs $q=\Omega_C(\sqrt{d/L}+d\epsilon^2)$.
+\end{enumerate}
+\end{theorem}
+
+These are necessary conditions. At a large allowance the desired
+accuracy may be unattainable. For instance, the laws
+$N(\pm\gamma e_1,\gamma^2I)$ admit the same centered field at
+normalized squared error at most $1/4$. Half their TV distance is
+$\Phi(1)-1/2>0.34$. Use $\gamma=1/d$ in the first class and
+$\gamma=1$ in the second, enlarging $K$ if needed.
+
+\paragraph{The search term in context.}
+Xun and Price \cite[Theorem 2.1 and Appendices B--D]{xp} already
+give a level-sensitive search argument with spatially Lipschitz
+estimates. In their notation the scale is
+\[
+ B_d=\frac{d\log(R/\gamma)}{\sqrt{dH}+H},\qquad
+ H=\log(d/\epsilon_{\rm err})+\log(R/\gamma).
+\]
+Their stated dimension threshold can depend on $R/\gamma$, so the
+substitution $R/\gamma=d$ alone would not justify a uniform conclusion.
+The $\sqrt{dL}$ term is recoverable from their \emph{proof}. For
+$R=1,\gamma=1/d,p=2$ their circle alphabet has
+$M=\lceil\pi d\rceil$ and $b=\lfloor d/2\rfloor$ blocks. The chord
+comparison in Lemma B.2 is uniform by $\sin x\asymp x$ on $[0,\pi/2]$.
+At total noise $\tau\ge1/d$ the normalized score-gap factor in
+Lemma B.3 and Proposition C.2 is at most $2d^{3/2}$. Its logarithm
+and the log inverse error and failure budgets are $O_C(L)$ for
+a fixed polynomial cap. Thus the window width is $O_C(\sqrt{dL})$.
+In Appendix D their log-size range is $m_d=b\log M/16=\Theta(dL)$.
+The decoding margin is uniform since $d\sin(\pi/M)\to1$, and the
+information gap is at least $3b\log M/40$. Witness leakage is at most
+$1/m_d$. Their coupling charges the number of distinct levels times
+the width divided by $m_d$, up to constants and a negligible polynomial
+failure term. This already suffices at a cap $c_C\sqrt{dL}=o(d)$.
+We give an independent continuous-cube derivation below.
+
+\paragraph{The precision term.}
+Chen et al.\ \cite[Construction 4.2 through Lemma 4.7]{lower} use
+geometrically growing clouds, a likelihood cutoff, posterior
+covariance and a level correction. Wang and Zhang
+\cite[Theorem B.1, Sections B.2--B.4 and Corollary J.1]{wang}
+obtain the two powers for a smoothed cube with \emph{fixed} $R,\gamma$,
+including all-positive-level access, smooth fields, a Lipschitz
+function of log likelihood and a replacement argument. We need
+the precision term $dL^2\epsilon^2$ at a shrinking cutoff and
+$d\epsilon^2$ under an absolute bound on the \emph{clean} Hessian.
+We use an integrated conditional variance bound of $d/2$, switch the
+whole vector at exceptional points, then keep the same field under
+a change of potential. Only Borel regularity is required of our
+supplied fields. Section~\ref{sec:general} gives the complementary
+upper bound for smooth targets.
+
+\subsection{Two experiments on a continuous cube}
+
+We give both experiments because optimizing the hidden \emph{size} alone loses the
+precision term. Let $\gamma=1/64$ or $\gamma=1/d$ for sufficiently large $d$. Let
+$\nu$ be uniform on $[-1,1]^d$, and put
+\[
+ m=\left\lfloor d(1+\log(1/(64\gamma)))/100\right\rfloor,\qquad
+ N_j=2^{m+j}\quad (1\le j\le m).
+\]
+A codebook (briefly, book) of size $N_j$ consists of independent words
+$X_{ji}\sim\nu$. All books are independent. Let $Q=\nu*N(0,\gamma^2I)$,
+$\alpha=\beta=1/2$. For a nonempty set $J$ of active books form the target
+\[
+ P_{\mathcal B}=\beta Q+\sum_{j\in J}\sum_{i=1}^{N_j}
+             \frac{a}{N_j}N(X_{ji},\gamma^2I),\qquad a=\alpha/|J|.
+\]
+In one experiment $J$ is a uniformly random singleton. In the other all books are
+active. In both experiments the reference replies are the exact scores of $Q$. No
+target sample or book description is supplied.
+
+Test the output by the union of balls of radius $4\gamma\sqrt d$ around active
+words. Its probability under the target is at least $\alpha(1-e^{-c d})$ since $\E
+e^{|Z|^2/4}=2^{d/2}$ for a standard Gaussian. For every point independent of the
+books its average hit probability is at most
+\[
+ 2^{2m+1}\big(4\gamma\sqrt{2\pi e}/2\big)^d\le e^{-c d}.
+\]
+Indeed a ball of radius $R\sqrt d$ has volume at most $(R\sqrt{2\pi e})^d$, by
+integrating a centered Gaussian at variance $R^2$ on the ball, and the word density
+is at most $2^{-d}$. The estimate still holds with $8\gamma$ in place of $4\gamma$,
+even if $2^{2m+1}$ is squared. For $\gamma=1/64$, $8\gamma\sqrt{2\pi e}/2<.26$ and
+the exponent added by the squared count is at most $.04d\log2+O(1)$. For decreasing
+$\gamma$ the resulting exponent decreases. These estimates also bound $Q$-mass of
+the union for every book by the density bound on $Q$.
+
+For a fixed random tape, the first different reply must occur at a point and level
+on the public transcript, which is independent of the books. A cap can be imposed by
+stopping after the stated maximum even on a fictitious transcript. Thus if a blind
+query differs with probability at most $p$, the average output hit probability is at
+most $qp+e^{-cd}$ after $q$ calls. For TV $1/10$ we need $qp$ at least a positive
+constant. No union bound over a continuum of levels is involved.
+
+At added standard deviation $\sigma>0$ set $\tau^2=\gamma^2+\sigma^2$,
+$q_\tau=\nu*N(0,\tau^2 I)$, and let $\phi_\tau$ denote the density of
+$N(0,\tau^2I)$. At an observation $y$ put
+\[
+ Z_x(y)=\phi_\tau(y-x)/q_\tau(y),\quad \ell=\log Z_x(y),\quad
+ \mu(y)=\E_*X,\quad b_x(y)=\sigma(x-\mu(y))/\tau^2 ,
+\]
+where the star means the posterior $Z_x(y)\nu(dx)$ for the public input. Write
+$r_{ji}=Z_{X_{ji}}/N_j$ and $H=\beta+a\sum_{ji}r_{ji}$. The true noisy density is
+$q_\tau H$ and the normalized difference of its score from the public one is
+\begin{equation}\label{eq:posterior-score}
+ \frac{a\sum_{ji}r_{ji} b_{X_{ji}}}{H}.
+\end{equation}
+This follows by differentiating each Gaussian integral. In particular $|b_x|\le
+D=2\sqrt d/\gamma$ and the full ratio is also bounded by $D$, a polynomial. All
+definitions below give fixed jointly Borel fields. Whenever the proposed rule at a
+level would have normalized squared error above $\epsilon^2/4$, use the true score
+throughout that level. The risk integrals are Borel by integration of nonnegative
+Borel functions. In each experiment we bound the probability of this fallback for
+each fixed level where public answers are needed.
+
+\subsection{A search over noise levels}
+
+Let $I_\tau=\E\,\ell(X,X+\tau Z)$ for $X\sim\nu$, $Z$ standard independent. In one
+coordinate $x\in[-1,1]$, $y=x+\tau z$, let $l$ be that coordinate's log likelihood.
+Uniformly in $\tau$,
+\begin{equation}\label{eq:information-tail}
+ -z^2/2-\tfrac12\log(\pi/2)
+ \le l-\log^+(1/\tau)\le \log2+|z|+1/2.
+\end{equation}
+For the lower bound use $q_\tau^{(1)}(y)\le\min(1/2,1/(\tau\sqrt{2\pi}))$. For the
+upper bound integrate over an interval in the cube of length $\min(\tau,1)$ abutting
+$x$ on the longer side. At each point in that interval the Gaussian density is at
+least its value at $x$ times $e^{-|z|-1/2}$.
+
+In particular $|l-\E l|\le6+z^2$ and $\E e^{|l-\E l|/8}<3$. By the power series the
+centered moment generating function is at most $e^{384s^2}$ for $|s|\le1/16$ (sum
+the geometric series from order two). Independence and the exponential Markov
+inequality give, for $w=K\sqrt{dL}$,
+\[
+ \Pr(|\ell-I_\tau|>w)\le 2e^{-w^2/(1536 d)}
+\]
+for all sufficiently large $d$. Increasing $K$ gives any desired fixed inverse power
+of $d$, uniformly for fixed levels even at the small cutoff. The log likelihood's
+mean can grow as $dL$ without the same growth in its fluctuations.
+
+For a single book of size $N=N_j$ set $D_{\mathcal B}=\sum_i Z_{X_{ji}}/N$.
+
+\paragraph{Small books.} If $\log N\le I_\tau-2w$, give the true score only where
+$D_{\mathcal B}\ge e^w$, otherwise the public one, subject to the fallback. At a
+blind point the threshold is exceeded with probability at most $e^{-w}$ because
+$\E_{\mathcal B}D_{\mathcal B}=1$. For a point generated from the planted book,
+averaged over the book, the sent term alone passes except with the lower tail
+estimate just proved. To bound error also on the background, the differing
+normalized scores have magnitude at most $D\alpha D_{\mathcal B}/H$. Hence the risk
+of the proposed rule is at most
+\[
+ D^2\alpha\int q_\tau D_{\mathcal B}\,1_{\{D_{\mathcal B}< e^w\}}.
+\]
+Its expectation is at most $D^2\alpha$ times that same tail.
+
+\paragraph{Large books.} If $\log N\ge I_\tau+2w$, propose the public score
+everywhere. Write $U=N^{-1}\sum_i Z_{X_{ji}}b_{X_{ji}}$. The average of each
+unscaled summand at fixed $y$ is zero. Delete summands with $Z_{X_{ji}}>N e^{-w}$.
+The expected integrated norm under $q_\tau$ of the deleted part and that of the bias
+of the retained average are each at most $D$ times the upper tail, by changing to
+the sent-word law. The centered retained average has integrated second moment at
+most $D^2e^{-w}$ by independence and $Z_x^2 1_{Z_x\le Ne^{-w}}\le Ne^{-w}Z_x$. The
+proposed risk is at most $D\alpha\int q_\tau |U|$ by \eqref{eq:posterior-score}. Its expectation
+is therefore arbitrarily small polynomially by increasing $K$.
+
+\paragraph{Intermediate sizes.} In the middle use the true score without restriction.
+
+By Markov's inequality and $\epsilon\ge d^{-C}$ the fallback probability outside the
+middle is at most $d^{-10}$ for large enough fixed $K=K(C)$. At a fixed variance the
+middle contains at most $1+4w/\log 2$ log sizes. Therefore $p=O_C(w/m)$ and
+\begin{equation}\label{eq:search-cost}
+ q=\Omega_C(m/\sqrt{d L}).
+\end{equation}
+
+\subsection{A precision cost from many books}
+
+Now $a=\alpha/m$. The oracle can reveal the score at a point where one word has very
+large likelihood. Elsewhere, the total error from withholding contributions of
+smaller likelihoods must fit in the marginal budget. We use a cap to estimate the
+latter contribution. No regularity of the approximate field is required.
+
+For a threshold $u>0$ put
+\[
+ c_{ji}=\min(r_{ji},u),\qquad B_0=\beta+a\sum c_{ji},\qquad
+ V=a\sum c_{ji} b_{X_{ji}},\qquad
+ G_{\mathcal B}=\int q_\tau |V|^2/B_0 .
+\]
+Use the true reply where any $r_{ji}>u$ and the public reply otherwise, with the
+same level fallback rule. Where the public reply is proposed, $H=B_0$ and the
+numerator in \eqref{eq:posterior-score} is $V$. Thus the proposed squared error is at most
+$G_{\mathcal B}$. In particular one can switch the \emph{whole vector} on an
+exceptional input. This simplifies the estimate compared with requiring a smooth
+approximate field.
+
+For all $z>0$ we use the bounds
+\begin{equation}\label{eq:dyadic-sums}
+ \sum_{N_j<z/u}\frac{N_j}{z}\le\frac2u,\qquad
+ \sum_j\frac{N_j}{z}\min(z/N_j,u)^2\le4u.
+\end{equation}
+Split at $N_j=z/u$ and sum the geometric series on each side. At fixed $y$ the
+identity $\E_\nu f(Z_X)=\E_*[f(Z_X)/Z_X]$ gives probability at most $2/u$ for a
+blind input to require revelation. The centered variance of $V$ over the books is at
+most $4a^2u\,\E_*|b_X|^2$ by independence. Its mean is
+\[
+ \E_{\mathcal B} V=a\,\E_*[b_X g(\ell)],\qquad
+ g(l)=\sum_j\min(1,uN_j e^{-l}).
+\]
+This continuous function is $2$-Lipschitz by the first geometric sum, including the
+one-sided limits at its corners.
+
+The posterior is a product of interval-truncated normals with coordinate variance at
+most $\tau^2$. Indeed on $[-1,1]$ with density $p$ and mean $\bar x$, integrating
+$(x-\bar x)p'(x)$ gives
+$\mathrm{Var}(X)/\tau^2=1-(1-\bar x)p(1)-(1+\bar x)p(-1)\le1$. Hence $\|\E_* b_X
+b_X^\top\|_{\rm op}\le1$ and $\E_*|b_X|^2\le d$. By projecting on a unit direction,
+centering $g$ and using Cauchy--Schwarz, the squared norm of the mean of $V$ is
+bounded by $4a^2\operatorname{Var}_*(\ell)$, since a Lipschitz map multiplies
+variance by at most its squared Lipschitz constant by the independent-copy identity.
+The integrated conditional variance of $\ell$ is at most $d/2$. Indeed $\ell$ is a
+function of $y$ minus $|y-X|^2/(2\tau^2)$, and the latter has unconditional variance
+$d/2$ under the sent-word law. Consequently
+\begin{equation}\label{eq:integrated-variance}
+ \E_{\mathcal B}G_{\mathcal B}\le\beta^{-1}a^2 d(4u+2).
+\end{equation}
+
+Take $u=c_0\epsilon^2/(a^2d)$ with a small absolute $c_0$ so that if $u\ge1$ the
+right side is at most $\epsilon^2/8$. A constant bound on the fallback probability
+would be insufficient. We next show it is exponentially small. In the ratio
+$|V|^2/B_0$ the effect per unit infinitesimal nonnegative weight attached to a
+vector $b$ is bounded in absolute value by $3D^2$, because
+\[
+ \left|2(V/B_0)\cdot b-|V/B_0|^2\right|\le3D^2.
+\]
+Remove one word then add its replacement. The two integrated capped weights are each
+at most $a/N_j$. Thus changing one word changes $G_{\mathcal B}$ by at most
+$6D^2a/N_j$. The sum of squared sensitivities is at most $36D^4a^2 2^{-m}$. Reveal
+words successively and apply the bounded-interval exponential moment argument of
+Section~\ref{sec:rot} conditionally to differences of the conditional expectations.
+Their ranges have at most the indicated lengths by coupling future words
+identically. The probability that $G_{\mathcal B}>\epsilon^2/4$ is bounded by
+\[
+ \exp\!\left[-2(\epsilon^2/8)^2/(36D^4a^2 2^{-m})\right].
+\]
+This is $o(1/u)$ uniformly for any fixed level. The blind query discrepancy is at most $2/u+o(1/u)$. We obtain
+\begin{equation}\label{eq:precision-cost}
+ q=\Omega(m^2\epsilon^2/d).
+\end{equation}
+If $u<1$ this bound follows already from \eqref{eq:search-cost}. Combining \eqref{eq:search-cost} and
+\eqref{eq:precision-cost} by the maximum, which dominates half the sum, proves the
+shrinking-cutoff assertion for $\gamma=1/d$. For the constant cutoff we next impose
+the clean Hessian bound.
+
+\subsection{Keeping a dimension-independent clean Hessian}
+
+Fix $\gamma=1/64$. With probability $1-e^{-\Omega(d)}$ all active words are pairwise
+farther apart than $16\gamma\sqrt d$. This uses the squared count in the volume
+estimate with $16\gamma$ in place of $8\gamma$, since $16\gamma\sqrt{2\pi e}/2<.52$
+and $.04\log2+\log(.52)<0$.
+
+Write $V_0=-\log(\beta q_\gamma)$, $V_i=-\log(w_i\phi_\gamma(\cdot-X_i))$ with a
+single index for the words and $w_i=a/N_j$. Let $\chi_i$ be a smooth cutoff in
+$|x-X_i|^2/(\gamma^2d)$, one up to 16, zero from 64 on, taking values in $[0,1]$.
+Such a function is obtained by setting $\psi(u)=e^{-1/u}$ for $u>0$ and zero
+otherwise and using $\psi(64-t)/(\psi(64-t)+\psi(t-16))$. Define
+\[
+ \widetilde V=V_0+\sum_i\chi_i(V_i-V_0).
+\]
+On the separated event the supports are disjoint. The unnormalized new density is a
+geometric interpolation on each support and equals $\beta q_\gamma$ outside. It is
+bounded by the old density everywhere. Its missing mass is bounded by the sum of all
+word masses outside their respective cores and the background mass in the union of
+supports. Both are exponentially small by the Gaussian and volume bounds. Thus its
+normalization is $1-e^{-\Omega(d)}$ up to the possibility of a smaller deficit, and
+the normalized law $\widetilde P$ has TV at most $e^{-\Omega(d)}$ from $P_{\mathcal
+B}$. Both fourth moments of the norm are $O(d^2)$ by the upper majorant.
+
+The background log-Hessian is $-I/\gamma^2+\mathrm{Cov}_*(X)/\gamma^4$ for the clean
+density, so its norm is at most $\gamma^{-2}$ by the posterior calculation. For
+$|x|\le(1+8\gamma)\sqrt d$ the log densities in the interpolation differ by $O(d)$,
+their gradients by $O(\sqrt d)$, and both Hessians are $O(1)$. Indeed
+$\log(1/w_i)=O(d)$ and every latent word has norm at most $\sqrt d$, giving the
+required lower as well as upper Gaussian density estimates on that ball. In
+particular, on this ball
+\[
+ q_\gamma(x)\ge (2\pi\gamma^2)^{-d/2}
+       \exp\big(-(2+8\gamma)^2d/(2\gamma^2)\big).
+\]
+The first and second cutoff derivatives have norms $O(d^{-1/2})$ and $O(d^{-1})$.
+The product rule yields a uniform Hessian bound. The gradient is $O(\sqrt d)$ in the
+supports and outside it equals $(x-\mu(x))/\gamma^2$ for the background potential.
+Since $|\mu|\le\sqrt d$, these bounds imply the stated radial drift inequality. The
+second moment follows from the fourth. The background carries macroscopic mass here.
+Replacing it by a negligible floor would invalidate the comparison with the
+reference oracle.
+
+\paragraph{The same field at all levels.} We prove this explicitly because small
+clean TV on its own does not control an unbounded learned score. For two input laws
+$P,Q'$ at TV $\xi$, consider $Y=X+\sigma Z$ with independent standard $Z$, and put
+$f(Y)=-\sigma\widehat s_{\sigma^2/2}(Y)$. The joint laws of $(Y,Z)$ differ by TV at
+most $\xi$ under this common kernel. Under either law the optimal squared-error
+predictor of $Z$ from $Y$ is the conditional mean, which by differentiation is the
+negative normalized true score. If $R_P(f)=\E_P |Z-f(Y)|^2$ and $R_P^*$ is its
+minimum, the normalized squared score error is exactly $R_P(f)-R_P^*$ by
+orthogonality.
+
+For the actual field, every reply is a posterior-mean score with center norm at most
+$\sqrt d$ and denominator $\gamma^2+\sigma^2$. Thus
+\[
+ |f(Y)|\le (\sqrt d+|X|)/\gamma+|Z|.
+\]
+Under the two laws $P_{\mathcal B},\widetilde P$, the fourth moment is $O(d^2)$
+uniformly over $\sigma$. Integrating against the absolute difference of the joint
+laws and using Cauchy--Schwarz gives $|R_P(f)-R_{Q'}(f)|\le Kd\sqrt\xi$. For the two
+optimal risks, clip each native conditional mean to radius $T$. The increase is at
+most $O(d^2/T^2)$ by conditional Jensen, the Gaussian fourth moment and
+orthogonality. Every predictor bounded by $T$ has risk change at most
+$O(d\sqrt\xi+T^2\xi)$ by integrating $2|Z|^2+2T^2$. Compare the infima over the
+common clipped class and take $T^2=d/\sqrt{\xi}$, with the zero-TV case immediate.
+The normalized squared error under $\widetilde P$ is therefore at most
+$\epsilon^2/4+O(d\sqrt\xi)\le\epsilon^2$ for large $d$, uniformly at every level.
+The algorithm sees the same field. In bounding its average success probability,
+discard nonseparated books only after the blind-query calculation. Their probability
+is exponentially small, and the test probability for every retained target loses at
+most $\xi$. This proves the smooth-potential assertion of
+Theorem~\ref{thm:cutoff}.\qed
+
+\section{Mixtures, domination and unknown subspaces}\label{sec:families}
+
+An equal mixture of unit Gaussians centered at $\pm v$ has log-Hessian
+$-I+vv^\top$ at zero. Thus even two regular components need not give
+a regular path with a comparable constant. Here we bound the extra
+terms by overlap of the components, while using only the mixture
+field. We also consider domination by a log-concave law and products
+in an unknown basis. The more general predictor of this section
+allows a random clock, integrated error and a finite training grid.
+
+\subsection{Window and structural hypotheses}\label{sec:model}
+
+Use the oracle of Section~\ref{sec:oracle} and write $\mu_r=P_r$.
+Take integers $d,k,J\ge1$, $B\ge2$, $0<\delta\le1/4$,
+$0<t_-<t_+=2^Jt_-$, and $M\ge\E_P|X|^2$. For a fixed finite set of
+levels only spatial Borel measurability is needed. Parameters and
+upper bounds are public. The integer order $m$ will depend on them.
 For the finite problem put $I=[t_-/2,4t_+]$,
 $I_j=[2^jt_-/2,8\cdot 2^jt_-]$ for $0\le j<J$, and
 \[
@@ -157,7 +2709,9 @@ Only upper bounds on $B,k$ and the structural sizes are needed.
 
 \begin{table}[ht]
 \centering\small
-\caption{Sufficient orders for one draw. The last columns use
+\caption{Orders for the two general predictors. For one path with inverse-polynomial
+per-level error, Theorem~\ref{thm:regular} improves both columns. The last columns
+use
 $L=\log d$, $B=O(1)$, $J=O(L)$, $m=O(L)$ and give total calls
 up to constant factors. The second sampler preserves the linear
 score penalty when $m^2\ell_m Z=O(1)$.}\label{tab:rates}
@@ -189,7 +2743,7 @@ modulus and a polynomial upper endpoint. With $\epsilon=d^{-C}$ for
 fixed $C>0$ the second bound then gives the linear penalty
 $O(\epsilon\sqrt{\log d})$.
 
-\begin{corollary}[Fixed width]\label{cor:zou}
+\begin{corollary}[Fixed width with the general predictor]\label{cor:zou}
 Suppose $\E|X|^2\le M_1d$ and all densities of
 $e^{-a}X+\sqrt{1-e^{-2a}}G$, $a>0$, have log-Hessian operator norm
 at most $L_1$, with $G$ standard normal independent and $M_1,L_1$
@@ -203,17 +2757,13 @@ It also treats mixtures of log-concave laws, including uniform laws
 on convex bodies given only moment and minimum width information in
 the form of covariance bounds. No positive spectral gap is needed.
 
-\subsection{Prior work and scope of the improvements}
+\subsection{Comparison across structural assumptions}
 
-Zou \cite[Table 1 and Theorem 4]{zou} obtains depth
-$O(d^{1/(2k)}\log^2 d)$ at width $O(k^2d^k\log^2 d)$ for each fixed
-order $k$. His question asks whether a single polynomial width permits
-subpolynomial depth. Corollary~\ref{cor:zou} gives such a width with
-a polylogarithmic total budget. We use his split transition and
-weighted multiplication argument. The dependence on increasing order,
-the graded weights and the evaluation of a whole signed stencil on
-one Gaussian line are essential to our bound. On normalized convex
-bodies it also rules out a polynomial round obstruction of the type
+For these estimates we use the weighted multiplication argument of
+Zou \cite{zou}. The dependence on increasing order, the graded
+weights and the evaluation of a whole signed stencil on one Gaussian
+line are essential. For normalized convex
+bodies the result also rules out a polynomial round obstruction of the type
 asked about by Kou and Wang \cite{kw}. Their box construction allows
 a very small minimum width.
 
@@ -282,12 +2832,8 @@ class for every $d\ge2$ and $0<\epsilon\le1/4$. This common-field
 argument concerns risk even with arbitrarily many calls. The optimal
 query powers for general regular paths remain open.
 
-Finally, the hidden codebooks in \cite{xp,kw,point,lower} explain why
-poorly controlled posteriors can be costly. We show how to preserve
-the hard transcripts when imposing a dimension-independent Hessian
-bound on the clean potential, even with strong radial drift. The
-transfer requires control of the squared prediction risk of the
-\emph{same} replies at every noise level.
+Here $A$ in Table~\ref{tab:rates}
+records structural information about the latent law.
 
 \subsection{Elementary analytic tools}\label{sec:convex}
 
@@ -391,8 +2937,8 @@ at most $B/(2v)\le1$. For any prior we have $-H\preceq I$, since
 \]
 Define
 \[
- D=\partial_v-F\cdot\nabla,\quad \mathcal A=\Delta+F\cdot\nabla,
- \qquad \mathcal C=D+\mathcal A=\partial_v+\Delta .
+ D=\partial_v-F\cdot\nabla,\quad \mathcal L=\Delta+F\cdot\nabla,
+ \qquad \mathcal C=D+\mathcal L=\partial_v+\Delta .
 \]
 Write $|T|_F$ or $\|T\|_F$ for the Frobenius norm.
 The norm $\|\cdot\|_2$ denotes RMS Frobenius norm under the indicated law. A split
@@ -443,8 +2989,8 @@ designated slot. Twice integrating by parts gives
 One starts with compact support and passes by cutoff. The heat equation and ordinary products give
 \begin{equation}\label{eq:6}
  \begin{aligned}
- DF&=\operatorname{div}_q H=\mathcal A F,&
- DH&=\mathcal A H+2H^2,\\
+ DF&=\operatorname{div}_q H=\mathcal L F,&
+ DH&=\mathcal L H+2H^2,\\
  D\nabla T&=\nabla DT+(\nabla T)H,&
  D\operatorname{div}_q T&=\operatorname{div}_q(DT+TH).
  \end{aligned}
@@ -1390,7 +3936,7 @@ disconnected support and arbitrarily small positive mixture weights.
 More explicitly, for sampler I this choice and the same dyadic rule for
 $t_+$ give, for per-level error and the mixture score alone,
 \[
- \TV(\mathcal L(\widehat X),P)\le3\delta+O(\epsilon\sqrt{\mathcal D}),
+ \TV(\operatorname{Law}(\widehat X),P)\le3\delta+O(\epsilon\sqrt{\mathcal D}),
  \qquad \mathcal D=\log(e+d+M+a_0^{-1}+\delta^{-1}).
 \]
 Here $J=O(\mathcal D)$ and $m=O(\mathcal D+\log k)$. The same TV bound
@@ -1854,7 +4400,7 @@ general $M,a_0,k$, and no lower bound for the integrated or grid promises.
 \begin{theorem}\label{thm:hard}
 Fix $C>0$. Allow queries at every positive level to a fixed jointly Borel
 field with marginal RMS budget $\epsilon=d^{-C}$ in the normalization
-of Section~\ref{sec:model}. There are public classes
+of \eqref{eq:oracle}. There are public classes
 of $C^\infty$ potentials on $\mathbb R^d$ with universal constants $c,K>0$
 satisfying
 \begin{equation}\label{eq:20}
@@ -2123,7 +4669,6 @@ extension no longer satisfies the radial inequality of \eqref{eq:20}. In the rad
 examples themselves there is no uniform gap promise, and the lower bound does not
 require the gap to equal zero at a fixed dimension.
 
-
 \subsection{A dimension-independent radial offset}\label{sec:radial}
 
 The offset $Kd$ in \eqref{eq:20} can be reduced to a fixed constant, even for
@@ -2283,7 +4828,7 @@ high-accuracy regime.
 \clearpage
 \section{An upper bound without heat-path regularity}\label{sec:general}
 
-The square-root obstruction has a converse at sufficiently high precision.
+The two terms of Theorem~\ref{thm:cutoff} for smooth potentials admit a converse up to powers of logarithms.
 Here we give the complete argument for the regime needed for comparison.
 We follow Chen, Chen, Chewi, Lu, Wang and Zhang
 \cite[Sections 3--7 and Appendix D]{upper} closely in the use of weak
@@ -2298,29 +4843,31 @@ Suppose $\E|X|^2\le K_\mathrm{g}d$ and $P\propto e^{-V}$ with
 $\|\nabla^2 V\|_{\rm op}\le K_\mathrm{g}$, for a known constant.
 With a fixed jointly Borel field satisfying the all-level marginal
 promise $e(r)\le d^{-C}$, $C>0$ fixed, one can attain
-$\TV(\mathcal L(\widehat X),P)=O(1/\log d)$ in at most
+$\TV(\operatorname{Law}(\widehat X),P)=O(1/\log d)$ in at most
 \[
  O\big(\sqrt d\,\log^6 d+d^{1-2C}\log^{14}d\big)
 \]
 calls on every execution, for all sufficiently large $d$.
 \end{theorem}
 
-The upper rate also follows from \cite[Theorem 1.1]{upper}. Scale
+The same upper order follows from \cite[Theorem 1.1]{upper}. Scale
 $X$ by $1/\max(1,\sqrt{K_{\rm g}})$, preserving normalized score
 error. Take intrinsic bound $d$, smoothing variance $d^{-4}$,
 numerical accuracy $1/\log d$ and $\eta=\xi$ as defined below.
 Their logarithmic factor $\ell$ is $O(\log d)$, so their Hellinger
 bound is $O(1/\log d)$. Section~\ref{sec:ends} removes smoothing.
-We give an internal proof of this comparison.
+We give an direct proof below.
 
 For bounded cube priors with fixed Gaussian smoothing, Wang and Zhang
 \cite[Corollary J.1]{wang} already obtain
 $\widetilde\Theta(\sqrt d+d\epsilon^2)$ calls at fixed TV tolerance
 in $(0,0.1]$ and $\epsilon=d^{-C}$. That class allows large clean
 log-Hessians. Under the uniform clean bound here,
-Theorem~\ref{thm:hard} matches the dimension exponent for constant TV
-when $C\ge1/4$, even with the stronger radial restriction.
-For $C<1/4$ the exponent on this latter class remains open.
+Theorem~\ref{thm:cutoff} matches the dimension exponent at
+TV $1/10$ for every fixed $C>0$, even with the radial restriction.
+For $C<1/4$ the term $d\epsilon^2$ dominates in the exponent.
+The additional directional moment and parallel claims of
+Theorem~\ref{thm:hard} concern different refinements.
 
 The key to the step count is to measure the conditional covariance of
 the signal in Frobenius norm. At unit signal and noise scales with a
@@ -2351,7 +4898,7 @@ The original error transfers by domination, then use the triangle
 inequality. In particular $\varepsilon_*^2/\xi=O(L^{-8})$.
 There is no query for a conditional score.
 
-For $X\sim P^\circ$ write $Y=e^uX$, $q_u=\mathcal L(Y+G)$,
+For $X\sim P^\circ$ write $Y=e^uX$, $q_u=\operatorname{Law}(Y+G)$,
 $G\sim N(0,I)$ independent. In this section $u$ is log signal scale,
 and $m_u(x),\Sigma_u(x)$ are the conditional mean and covariance
 of $Y$ given $Y+G=x$. Gaussian differentiation gives
@@ -2983,25 +5530,67 @@ the random shift. Since $NL^6\le\sqrt d\,L^6+d^{1-2C}L^{14}$, this
 proves the assertion.
 \end{proof}
 
-\section{What remains open}
+\section{Open questions}\label{sec:open}
 
-For a single regular path, the frequency construction forces order
-$\log d$ at fixed inverse-polynomial precision, and order
-$\log^2 d/\log\log d$ at $\epsilon=(\log d)^{-8}$. These are lower
-bounds on the larger class because its sampler could ignore the public
-frequencies. The upper bound still pays for separate approximations
-in space and time. Whether one can reduce the cost of these two
-approximations together is open. In the exact scalar span the Gaussian
-lower bound leaves a gap between powers two and five for the centered
-non-Gaussian problem. For general smooth potentials at $C<1/4$, the
-bounds here also leave open the dependence on score precision.
+For the regular OU class the gap is between $L^2$ and
+$L^{7/2}/\log L$ total calls. The sharp derivative bound controls
+one way of following the flow. The quadrature lower bound
+fixes a coupling, and the argument with one initial vector uses the order of scalar
+quantiles. A general sampler may introduce fresh independent vectors
+and change the coupling. It remains open whether either freedom
+allows the Gaussian rate for nonlinear paths.
+
+For Gaussians, the dependence of the efficient cap on an independent
+output tolerance and on larger allowed errors is unresolved. In
+the exact scalar span the absolute Wasserstein bounds leave a gap
+between powers two and five for centered non-Gaussian targets.
+For smooth potentials the dimension exponent at fixed TV is determined,
+but the powers of logarithms and a joint accuracy law are open.
+A lower bound on total calls alone gives no corresponding
+parallel-depth lower bound.
 
 \appendix
-\section{Scope of the finite checks}
+\section{Scope of the finite checks}\label{sec:checks}
+The companion program \texttt{verify.py} uses exact rational arithmetic
+for finite identities and floating point for numerical examples.
+The theorems are analytic. In particular, the tests do not certify
+the supremum over measurable algorithms, the uniform estimates in
+the order or the asymptotic probability bounds.
+\paragraph{Time derivatives and stopped comparison.}
+The tests compare small tensor flattenings, Gaussian contractions,
+noncommuting heat expansions and both commutator signs. Other checks
+compare the full leading logistic polynomial through order thirteen
+with a Stirling number expansion and test Legendre projection,
+ordinary and virtual time gaps, interpolation moments, Gaussian
+likelihood ratios and a stopped finite tree. Scalar flow tests compare
+predicted pre-noise means with quantile transport. They use small
+orders and selected feasible weights. On 200 graded prefixes, the
+program solves a Legendre moment system on selected available nodes
+and checks monomials from both ends, including the virtual first cell.
+A separate scalar test fixes
+the probe randomness, integrates the initial mixture numerically and
+averages the final Gaussian increment at six thresholds. It checks
+selected distribution function values only.
 
-The accompanying program \texttt{verify.py} uses rational arithmetic for
-finite identities and floating-point arithmetic for numerical experiments.
-Three examples illustrate the distinction.
+\paragraph{Spectral and information bounds.}
+The tests include adaptive rational denominators, reflected roots,
+sampled Gram matrices, quadrature for a square root, cosine filters,
+and the means before adding noise in rotated two-dimensional updates.
+A separate test compares Gaussian entropy differences with integrated
+score discrepancies for noncommuting covariances. The large-eigenvalue example
+tests local algebra beyond the moment budget. Other examples test
+a discontinuous adaptive change of variables on a simplex (including
+a comparison with the result of omitting the Jacobian), exact
+finite evaluation ranks, posterior variance, likelihood caps and
+risk transfer. No exponentially large codebook or level fallback
+integral is simulated.
+
+\paragraph{Specified and sampled endpoints.}
+Numerical checks include the scalar flow, derivative extrapolation,
+a contour integral, repeated zeros and dyadic overlap. Algebraic
+comparisons test triangular elimination with prescribed pass patterns.
+They neither prove monotonicity from empirical distributions nor
+verify the analytic strip estimates uniformly.
 
 \paragraph{The initial distribution in Section~\ref{sec:chain}.}
 Consider a unit point mass at $1$ with $U=t_+=1$ in one dimension.
@@ -3042,20 +5631,59 @@ finite posterior calculation checks substitution of a component,
 without simulating a failed gate.
 
 Other rational checks cover heat derivatives, weighted divergence
-with a free output and conditional risk. The early scalar tests and
-short paths use older schedules. Both pilot paths start from a
+with a free output and conditional risk. The scalar tests and short paths also
+include conservative choices of the step size. Both pilot paths start from a
 Gaussian. The common true start in Section~\ref{sec:chain}, tensor
 induction, complex continuation, all-level guarantees and minimax
 bounds rely on the analytic proofs.
 
+\paragraph{Formal verification in Lean~4.}
+The companion Lean~4 archive (\texttt{DiffusionSamplingLean}, Lean~4.35.0
+and Mathlib; 13~source modules, 7{,}877~lines, 164~audited headline
+declarations, 22~native \texttt{rfl} specification-gate locks, zero
+\texttt{sorry}, zero custom axioms, zero \texttt{native\_decide},
+depending strictly on the standard axioms \texttt{propext},
+\texttt{Classical.choice} and \texttt{Quot.sound}) passes all four
+independent checkers: clean \texttt{lake --wfail build} (zero warnings),
+\texttt{leanchecker}, \texttt{leanchecker-paranoid} and Rust
+\texttt{nanoda\_bin} (52{,}243~exported declarations checked with zero
+errors). It machine-verifies the algebraic, combinatorial, analytic and
+finite-probability engines underlying all main theorems: the
+common-denominator resolvent transcript, complex-root discrete Newman
+reflection and deleted-grid contradiction below
+$q\le\frac{1}{2000}\log\kappa\log d$, $7/9$~panel ratios and dyadic
+floors; the four-probe affine cancellation, exact two-orbit rotation,
+$C^5$~beta cutoff, positive filter series, Bernstein moments and five-fold
+integration-by-parts cosine decay; the Hahn--Banach $\ell_1$~quadrature
+weights, backward-mesh ratio $\le 4$, binomial stencil, Chebyshev
+extrapolation $\le\cosh 2$, measure-theoretic first-mark disjoint
+decomposition, finite Pinsker inequality, single-probe shift domination
+and graded tensor-grammar well-formedness/price bounds; the sharp
+$(n!)^{3/2}$ factorial-weight convolutions, odd-parity commutator
+cancellation, step-size balance yielding $O(J L^{5/2}/\log L)$, shifted
+Legendre $L^2$~lower bound, complex $|\tanh(x+iy)|\le 1$ strip estimate,
+six-band overlap and discrete Gr\"onwall $\Omega(L^{7/3})$ tradeoff; and
+the Sections~\ref{sec:nocut} and~\ref{sec:hard} linear independence, adaptive-slice
+determinant, planted-book geometric sums, finite McDiarmid sensitivity
+and clipped-predictor risk transfer. Continuous-time SDE/ODE flow
+measurability, Haar deferred revelation, elliptic Sobolev regularity,
+Markov-chain KL telescoping and the Schatten/Khintchine tensor steps are
+proved analytically in the manuscript and checked numerically in
+\texttt{verify.py}.
 \clearpage
 \pdfbookmark[1]{References}{references}
 \begin{thebibliography}{99}
 \small
+\bibitem{aps}
+B. Adcock, R. B. Platte and A. Shadrin.
+\href{https://doi.org/10.1093/imanum/dry024}{Optimal sampling rates for approximating analytic functions from pointwise samples}.
+\emph{IMA J. Numer. Anal.} \textbf{39} (2019), no.~3, 1360--1390.
+
 \bibitem{ab}
 A. Aghapour and E. Bayraktar.
 \href{https://arxiv.org/abs/2605.07969}{Why diffusion sampling can ignore ambient dimension: rate--distortion bounds in KL and TV}.
 arXiv:2605.07969, 2026.
+
 \bibitem{point}
 Anonymous.
 \href{https://doi.org/10.5281/zenodo.25261533}{Parallel diffusion sampling with pointwise accurate scores}.
@@ -3089,6 +5717,36 @@ F. Chen, S. Chewi, C. Daskalakis and A. Rakhlin.
 In \emph{Proceedings of the 43rd International Conference on Machine Learning},
 PMLR \textbf{306} (2026), 13835--13869.
 
+\bibitem{chewi}
+S. Chewi, J. de Dios Pont, J. Li, C. Lu and S. Narayanan.
+\href{https://doi.org/10.1145/3673651}{Query lower bounds for log-concave sampling}.
+\emph{J. ACM} \textbf{71} (2024), no.~4, 1--42.
+
+\bibitem{cr}
+D. Coppersmith and T. J. Rivlin.
+\href{https://doi.org/10.1137/0523054}{The growth of polynomials bounded at equally spaced points}.
+\emph{SIAM J. Math. Anal.} \textbf{23} (1992), no.~4, 970--983.
+
+\bibitem{svd}
+L. De Lathauwer, B. De Moor and J. Vandewalle.
+\href{https://doi.org/10.1137/S0895479896305696}{A multilinear singular value decomposition}.
+\emph{SIAM J. Matrix Anal. Appl.} \textbf{21} (2000), no.~4, 1253--1278.
+
+\bibitem{gcs}
+K. Gatmiry, S. Chen and A. Salim.
+\href{https://arxiv.org/abs/2601.10708}{High-accuracy and dimension-free sampling with diffusions}.
+arXiv:2601.10708, 2026.
+
+\bibitem{zol}
+E. S. Gawlik.
+\href{https://doi.org/10.1137/18M1178529}{Zolotarev iterations for the matrix square root}.
+\emph{SIAM J. Matrix Anal. Appl.} \textbf{40} (2019), no.~2, 696--719.
+
+\bibitem{goda}
+T. Goda, Y. Kazashi and K. Tanaka.
+\href{https://doi.org/10.1137/24M1634163}{How sharp are error bounds? Lower bounds on quadrature worst-case errors for analytic functions}.
+\emph{SIAM J. Numer. Anal.} \textbf{62} (2024), no.~5, 2370--2392.
+
 \bibitem{kw}
 Y. Kou and Y. Wang.
 \href{https://arxiv.org/abs/2610.09166}{Lower bounds for parallel diffusion sampling}.
@@ -3105,40 +5763,71 @@ J. Liu.
 \href{https://arxiv.org/abs/2605.27769}{Smoothed score queries and the complexity of sampling}.
 arXiv:2605.27769, 2026.
 
+\bibitem{kry}
+S. Massei and L. Robol.
+\href{https://doi.org/10.1007/s10543-020-00826-z}{Rational Krylov for Stieltjes matrix functions: convergence and pole selection}.
+\emph{BIT Numer. Math.} \textbf{61} (2021), no.~1, 237--273.
+
 \bibitem{newman}
 D. J. Newman.
 \href{https://doi.org/10.1307/mmj/1028999029}{Rational approximation to $|x|$}.
 \emph{Michigan Math. J.} \textbf{11} (1964), no.~1, 11--14.
-
-\bibitem{peng}
-Q. Peng and P. Wu.
-\href{https://doi.org/10.5281/zenodo.25436410}{The exact double-logarithmic query exponent for well-conditioned log-concave sampling}.
-Zenodo, 2026.
 
 \bibitem{jets}
 OpenAI.
 \href{https://github.com/openai/math/tree/main/preprints/Subpolynomial-query-complexity-for-well-conditioned-log-concave-sampling-September-26-2026}{Subpolynomial query complexity for well-conditioned log-concave sampling}.
 Research preprint, September 26, 2026.
 
+\bibitem{peng}
+Q. Peng and P. Wu.
+\href{https://doi.org/10.5281/zenodo.25436409}{The exact double-logarithmic query exponent for well-conditioned log-concave sampling}.
+Zenodo, 2026.
+
+\bibitem{sugihara}
+M. Sugihara.
+\href{https://doi.org/10.1007/s002110050244}{Optimality of the double exponential formula---functional analysis approach}.
+\emph{Numer. Math.} \textbf{75} (1997), no.~3, 379--395.
+
+\bibitem{tropp}
+J. A. Tropp.
+\href{https://doi.org/10.1016/j.acha.2016.07.005}{Second-order matrix concentration inequalities}.
+\emph{Appl. Comput. Harmon. Anal.} \textbf{44} (2018), no.~3, 700--736.
+
 \bibitem{wang}
 Shihao Wang and Xueru Zhang.
 \href{https://arxiv.org/abs/2612.27482}{Score accuracy and the query complexity of diffusion sampling}.
 arXiv:2612.27482, 2026.
 
+\bibitem{ww}
+X. Wang and Z. Wang.
+\href{https://arxiv.org/abs/2609.24622}{A priori regularity of the reverse heat flow and dimension-dependent complexity of higher-order diffusion samplers}.
+arXiv:2609.24622, 2026.
+
 \bibitem{wu}
 P. Wu and Q. Peng.
-\href{https://doi.org/10.5281/zenodo.25424911}{Quantitative subpolynomial query bounds for well-conditioned log-concave sampling}.
+\href{https://doi.org/10.5281/zenodo.25423183}{Quantitative subpolynomial query bounds for well-conditioned log-concave sampling}.
 Zenodo, 2026.
 
 \bibitem{xp}
 Z. Xun and E. Price.
-\href{https://arxiv.org/abs/2604.10857}{Query lower bounds for diffusion sampling}.
-arXiv:2604.10857, 2026.
+\href{https://arxiv.org/abs/2604.10857v2}{Query lower bounds for diffusion sampling}.
+arXiv:2604.10857, September 29, 2026.
+
+\bibitem{ys}
+S. J. Yakowitz and J. D. Spragins.
+\href{https://doi.org/10.1214/aoms/1177698520}{On the identifiability of finite mixtures}.
+\emph{Ann. Math. Statist.} \textbf{39} (1968), no.~1, 209--214.
+
+\bibitem{zhou}
+H. Zhou and T. Suzuki.
+\href{https://arxiv.org/abs/2610.20492}{On complexity of Gaussian sampling}.
+arXiv:2610.20492, 2026.
 
 \bibitem{zou}
 Z. Zou.
 \href{https://doi.org/10.5281/zenodo.25329816}{Parallel diffusion sampling with marginal score error}.
 Zenodo, December 17, 2026.
 \href{https://github.com/aSleepyTree/parallel-diffusion-sampling}{Paper and source}.
+
 \end{thebibliography}
 \end{document}
