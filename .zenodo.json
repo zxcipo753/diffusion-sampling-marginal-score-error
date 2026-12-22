@@ -2,7 +2,7 @@
   "title": "Diffusion sampling with marginal score error: polylogarithmic bounds and their limits",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "publication_date": "2026-12-22",
   "language": "eng",
   "creators": [
@@ -17,7 +17,7 @@
       "affiliations": []
     }
   ],
-  "description": "<p>How many smoothed score evaluations suffice for one draw when the field has small mean-square error only under the true noisy marginals? Write L = log d. For a second moment of order d and uniformly Lipschitz Ornstein–Uhlenbeck scores, we obtain vanishing total variation error in O(L<sup>7/2</sup>/log L) calls at inverse-polynomial precision. The material derivatives of the score satisfy a root-mean-square bound with factorial exponent 3/2. This exponent is sharp even for mixtures of two one-dimensional Gaussians.</p><p>For centered Gaussians with a public spectrum in [1, κ] and an unknown eigenbasis, the worst case requires order L log κ exact queries for 2 ≤ κ ≤ d<sup>1/4</sup>, allowing arbitrary adaptive queries and output maps. For Gaussians with covariance at least the identity and second moment at most 2d, the fixed-accuracy cost is Θ(L<sup>2</sup>) even with normalized marginal error ε ≤ L<sup>−8</sup>. The minimax risk over arbitrary finite budgets is Θ(min{1, ε√L}).</p><p>On a family of product laws, stable scalar approximation of a prescribed flow endpoint takes Θ(L<sup>5/2</sup>) exact velocity observations. For sampling with a positive error allowance, scalar updates from one Gaussian vector with bounded response coefficients require Ω(L<sup>7/3</sup>) calls. The optimal exponent for unrestricted sampling on the regular class remains open.</p><p>Without a lower scale, the supremum total variation loss is one at every finite cap, even with exact answers. At known smoothing of standard deviation 1/d on a cube the lower bound is Ω(√(dL) + dL<sup>2</sup>ε<sup>2</sup>). For dissipative potentials with bounded clean Hessian, the lower bound Ω(√(d/L) + dε<sup>2</sup>) matches the upper bound up to logarithms at inverse-polynomial precision. We also give finite-window guarantees for mixtures and products in unknown orthogonal subspaces.</p><p>Lean verifies selected identities and conditional estimates used in Theorems 1–3, 6–7 and 11–14, while the sampler constructions, adaptive statistical reductions and end-to-end risk and complexity theorems are analytic, and the Python program tests finite examples.</p>",
+  "description": "<p>How many smoothed score evaluations suffice for a single draw when the full-vector mean-square error is controlled under each true noisy marginal? Write L = log d. On distributions of second moment at most 2d with uniformly Lipschitz Ornstein–Uhlenbeck scores, normalized root mean square error ε = d<sup>−C</sup> permits total variation error O(ε√L) in O(L<sup>5/2</sup> log L) evaluations for each fixed C &gt; 0. The sampler extrapolates a polynomial approximation of the probability flow, then solves a linearized equation recursively using short products estimated from score values.</p><p>For any randomized adaptive sampler and 0 &lt; ε ≤ 1, the worst-case query cap at total variation tolerance 1/10 is at least of order L<sup>2</sup> + L<sup>3</sup>/(log L + log(1/ε)). A fixed field records the influence of replies in hidden Gaussian coordinates. At inverse-polynomial precision the general upper and lower bounds differ by a factor of order √L log L.</p><p>For paths whose heat-time-scaled log Hessian differs uniformly by at most d<sup>−c</sup> from that of an unknown Gaussian, with fixed c &gt; 0, the minimax cost at inverse-polynomial precision is Θ(L<sup>2</sup>). A conditional cumulant estimate allows longer steps. The affine inverse of the reference Jacobian reduces the linear solve to one approximate matrix-vector product per coefficient.</p><p>We also prove that integrating polynomials of degree below m from earlier nodes at successive record endpoints requires and admits Θ(m<sup>2</sup>/log m) nodes with polynomially bounded absolute weight sums. This count applies to causal quadrature. Other results cover exact Gaussian score queries, mixtures, products in unknown subspaces and smooth dissipative targets.</p>",
   "keywords": [
     "diffusion sampling",
     "marginal score error",
@@ -26,6 +26,9 @@
     "total variation",
     "Gaussian sampling",
     "rational approximation",
-    "probability flow"
-  ]
+    "probability flow",
+    "causal quadrature",
+    "conditional cumulants"
+  ],
+  "license": "cc-by-4.0"
 }

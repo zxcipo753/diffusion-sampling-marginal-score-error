@@ -3912,7 +3912,7 @@ def correction_checks():
     print("PASS constant-drift moments, OU correction factors and translated grid")
 
 
-def main():
+def core_checks():
     tests = (
         # Material derivatives, causal prediction and constrained sampling.
         contractions, gaussian_propagation, jet_equations,
@@ -3947,7 +3947,2181 @@ def main():
         if _checked <= before:
             raise AssertionError(("no checks executed", test.__name__))
         print("ok  %s (%d conditions)" % (test.__name__, _checked-before))
-    print("PASS: %d groups, %d conditions. Finite checks only." % (len(tests), _checked))
+    return len(tests)
+
+
+def correction_checks_suite():
+    """Short products, polynomial correction and moving endpoints. Local names keep the fixtures independent."""
+    import cmath
+    import math
+    from decimal import Decimal as D, localcontext
+    from math import log, exp, ceil, pi
+    import random
+    from functools import lru_cache
+    from fractions import Fraction as Q
+    from itertools import product
+    from math import comb, factorial as fac, fsum, sqrt
+
+    SEED = 373202612
+
+
+    def require(test, *info):
+        global _checked
+        if not test:
+            raise ArithmeticError(info)
+        _checked += 1
+
+
+    def near(a, b, tol=2e-10):
+        require(abs(a - b) <= tol * max(1.0, abs(a), abs(b)), "difference", a, b)
+
+
+    def tr(a):
+        return list(zip(*a))
+
+
+    def mul(a, b):
+        return [[fsum(x*y for x, y in zip(row, col)) for col in tr(b)] for row in a]
+
+
+    def sv_sq(a):
+        """Squared singular values by symmetric Jacobi diagonalization."""
+        if len(a) > len(a[0]):
+            a = tr(a)
+        c = mul(a, tr(a))
+        n = len(c)
+        size = sum(c[j][j] for j in range(n))
+        if n > 1:
+            for _ in range(60*n*n):
+                v, i, j = max((abs(c[i][j]), i, j)
+                              for i in range(n) for j in range(i))
+                if v <= 1e-14*max(size, 1e-14):
+                    break
+                angle = .5*math.atan2(2*c[i][j], c[j][j]-c[i][i])
+                s, t = math.sin(angle), math.cos(angle)
+                left, right, cross = c[i][i], c[j][j], c[i][j]
+                for h in range(n):
+                    if h in (i, j):
+                        continue
+                    x, y = c[i][h], c[j][h]
+                    c[i][h] = c[h][i] = t*x-s*y
+                    c[j][h] = c[h][j] = s*x+t*y
+                c[i][i] = t*t*left+s*s*right-2*s*t*cross
+                c[j][j] = s*s*left+t*t*right+2*s*t*cross
+                c[i][j] = c[j][i] = 0.
+            else:
+                raise ArithmeticError("Jacobi iteration limit")
+        require(min(c[i][i] for i in range(n)) >= -1e-10*size, "PSD")
+        out = sorted((max(c[i][i], 0.) for i in range(n)), reverse=True)
+        near(sum(out), size)
+        return out
+
+
+    def sn(eig, p):
+        return sum(x**(p/2) for x in eig)**(1/p)
+
+
+    def flatten(a, dims, r):
+        i, j = [s for s in range(3) if s != r]
+        return [[a[tuple(dict([(r, u), (i, x), (j, y)])[v] for v in range(3))]
+                 for x in range(dims[i]) for y in range(dims[j])]
+                for u in range(dims[r])]
+
+
+    def contractions():
+        gen = random.Random(SEED)
+        for ds in [(2, 3, 3, 2, 4), (4, 2, 2, 4, 3), (2, 2, 2, 2, 7)]:
+            i, o, j, b, e = ds
+            for case in range(9):
+                def sample(dims):
+                    a = {}
+                    for k in product(*map(range, dims)):
+                        if case == 0:
+                            v = int(k[0] == k[1] == k[2])
+                        elif case == 1:
+                            v = int(k[0] == 0 and k[1] == k[2])
+                        else:
+                            v = gen.gauss(0, 1) * (1+sum(k))**(-case/3)
+                        a[k] = v
+                    return a, [sv_sq(flatten(a, dims, t)) for t in range(3)]
+
+                a, sa = sample((i, o, e))
+                d, sd = sample((j, b, e))
+                mat = [[sum(a[x, y, z]*d[u, v, z] for z in range(e))
+                        for x in range(i) for u in range(j)]
+                       for y in range(o) for v in range(b)]
+                prod = sv_sq(mat)
+                def mx(lists, k):
+                    return max((s[k] if k < len(s) else 0.) for s in lists)
+                rhs = 0
+                for k in range(len(prod)):
+                    rhs += mx(sa, k)*mx(sd, k)
+                    require(sum(prod[:k+1]) <= 64*rhs+1e-10, "prefix", k)
+                for p1, p2 in [(4, 4), (3, 6), (7.5, 5), (6, 18)]:
+                    p = 1/(1/p1+1/p2)
+                    require(sn(prod, p) <= 24*max(sn(s, p1) for s in sa)
+                            * max(sn(s, p2) for s in sd) + 1e-10, "Schatten product")
+
+                # Real p Gaussian moments in two dimensions. Use uniform angles
+                # on the unit circle and the exact chi_2 radial moment.
+                if i == 2 and case in (2, 5):
+                    f = [sv_sq(flatten(a, (i, o, e), t)) for t in (1, 2)]
+                    samples = []
+                    for h in range(96):
+                        theta = 2*math.pi*h/96
+                        mat = [[math.cos(theta)*a[0, x, z]+math.sin(theta)*a[1, x, z]
+                                for z in range(e)] for x in range(o)]
+                        samples.append(sv_sq(mat))
+                    for p in [2, 2.5, 4, 7]:
+                        mp = 2**(p/2)*math.gamma(1+p/2)
+                        lhs = (mp*fsum(sn(s, p)**p for s in samples)/96)**(1/p)
+                        rhs = sqrt(2*(p-1))*max(sn(s, p) for s in f)
+                        if p == 2:
+                            near(lhs, rhs/sqrt(2))
+                        require(lhs <= rhs+1e-9, "normal matrix moment")
+        # The matrix operator norm and Frobenius norm differ already at rank six.
+        z = [[int(a == b) for a in range(6)] for b in range(6)]
+        near(sn(sv_sq(z), 2), sqrt(6))
+        require(sn(sv_sq(z), 2) > max(sv_sq(z)), "matrix norm distinction")
+
+
+    def gaussian_propagation():
+        # Conditional moments at Y=y when X~N(0,v), Y=X+sqrt(2h)Z.
+        # Compute the LHS by differentiating the Gaussian density at X.
+        # Also integrate the mild heat formula on a polynomial test.
+        for v in (Q(1), Q(7, 3)):
+            for h in (Q(1, 17), Q(2, 3)):
+                for y in (Q(-4, 3), Q(0), Q(7, 2)):
+                    m = y*v/(v+2*h)
+                    c = 2*h*v/(v+2*h)
+                    moments = [1, m]
+                    for j in range(1, 11):
+                        moments.append(m*moments[-1]+j*c*moments[-2])
+                    for j in range(10):
+                        lhs = j*moments[j-1]-moments[j+1]/v
+                        rhs = (moments[j+1]-y*moments[j])/(2*h)
+                        require(lhs == rhs, "conditional divergence", v, h, y, j)
+                    # U(x)=x^2; propagated source -2 + 4*x^2/w,
+                    # w varying from v to v+2h. Its conditional mean is linear.
+                    w1 = v+2*h
+                    def source(w):
+                        return -2+4*(y*y*w/w1**2 + (w1-w)/w1)
+                    require(moments[2]+h*(source(v)+source(w1))/2 == y*y,
+                            "mild heat identity")
+
+
+    def jet_equations():
+        # Independent exact jets from a two-dimensional formal heat solution.
+        # Store derivatives (not Taylor coefficients) on a parabolic truncation.
+        size = 10
+        gen = random.Random(SEED+1)
+        indices = [(a, b, c) for a in range(size//2+1)
+                   for b in range(size+1-2*a) for c in range(size+1-2*a-b)]
+        indices.sort(key=lambda k: (sum(k), k))
+        zero = (0, 0, 0)
+        weights = {k: 2*k[0]+k[1]+k[2] for k in indices}
+        pairs = {}
+        for k in indices:
+            pairs[k] = [(r, tuple(u-v for u, v in zip(k, r)),
+                         math.prod(comb(u, v) for u, v in zip(k, r)))
+                        for r in product(*(range(y+1) for y in k))]
+        init = {(j, k): gen.randrange(-3, 4) for j in range(size+1)
+                for k in range(size+1-j)}
+        init[0, 0] = 1
+        den = {(a, b, c): sum(comb(a, j)*init[b+2*j, c+2*(a-j)]
+                              for j in range(a+1)) for a, b, c in indices}
+        inv = {zero: 1}
+        for k in indices[1:]:
+            inv[k] = -sum(v*den[r]*inv[t] for r, t, v in pairs[k] if r != zero)
+
+        def d(u, i):
+            return {k: u.get(tuple(y+int(a == i) for a, y in enumerate(k)), 0)
+                    for k in indices}
+
+        def add(*us):
+            return {k: sum(u[k] for u in us) for k in indices}
+
+        def scale(c, u):
+            return {k: c*x for k, x in u.items()}
+
+        def times(u, v):
+            return {k: sum(c*u[r]*v[t] for r, t, c in pairs[k]) for k in indices}
+
+        axes = (1, 2)
+        f = {i: times(d(den, i), inv) for i in axes}
+
+        def D(u):
+            return add(d(u, 0), *(times(scale(-1, f[i]), d(u, i)) for i in axes))
+
+        @lru_cache(None)
+        def T(idx):
+            if len(idx) == 1:
+                return f[idx[0]]
+            return d(T(idx[:-1]), idx[-1])
+
+        def div(vec):
+            return add(*(add(d(vec[i], i), times(f[i], vec[i])) for i in axes))
+
+        def step(vec, sign):
+            return {i: add(D(vec[i]), *(scale(sign, times(T((i,j)), vec[j]))
+                                        for j in axes)) for i in axes}
+
+        def same(u, v, bound):
+            for t in indices:
+                if weights[t] <= bound:
+                    require(u[t] == v[t], "heat jet", bound, t, u[t], v[t])
+
+        h, dh = [[T((i,j))[zero] for j in axes] for i in axes], [
+            [D(T((i,j)))[zero] for j in axes] for i in axes]
+        require(mul(h, dh) != mul(dh, h), "noncommuting example")
+        for idx in [(1,), (1, 2), (1, 1, 2), (1, 2, 1, 2)]:
+            m = len(idx)
+            z = T(idx)
+            v = scale(0, z)
+            for mask in range(1, 2**m-1):
+                a = tuple(x for j,x in enumerate(idx) if mask & (1 << j))
+                b = tuple(x for j,x in enumerate(idx) if not mask & (1 << j))
+                v = add(v, *(times(T(a+(j,)), T(b+(j,))) for j in axes))
+            plus = minus = {i: T((i,)+idx) for i in axes}
+            for k in range(1, (size-m)//2):
+                z = D(z)
+                same(z, add(div(plus), v), size-m-2*k)
+                v = D(v)
+                plus, minus = step(plus, 1), step(minus, -1)
+                grad = {i: d(z, i) for i in axes}
+                for i in axes:
+                    same(minus[i], grad[i], size-m-2*k-1)
+                lhs = add(D(z), scale(-1, div(grad)))
+                rhs = add(div(plus), scale(-1, div(minus)), v)
+                same(lhs, rhs, size-m-2*k-2)
+
+    def counting():
+        def w(n):
+            return Q(fac(n), (n+1)**3)
+        for n in range(91):
+            lhs = sum(comb(n, i)*w(i)*w(n-i) for i in range(n+1))
+            rhs = sum(comb(n+2, i+1)*w(i)*w(n-i) for i in range(n+1))
+            require(lhs <= 24*w(n) and rhs <= 64*(n+1)*w(n), "factorial sums", n)
+            if n == 0:
+                continue
+            for b in range(n):
+                require(comb(n-1, b)*w(n-b)*fac(b) <= w(n)*(b+1)**3,
+                        "earlier divergence")
+                require(comb(n, b+1)*w(n-b)*fac(b+1) <= w(n)*n*(b+1)**3,
+                        "integrated divergence")
+
+        # Noncommuting words ordered from the leftmost inserted matrix.
+        # A tuple ends in the order on the base tensor.
+        words = {(0,): 1}
+        for l in range(1, 12):
+            after = {}
+            for old, count in words.items():
+                nxt = (0,)+old
+                after[nxt] = after.get(nxt, 0)+count
+                for j in range(len(old)):
+                    nxt = old[:j]+(old[j]+1,)+old[j+1:]
+                    after[nxt] = after.get(nxt, 0)+count
+            for w0, c in after.items():
+                b = len(w0)-1
+                require(sum(w0)+b == l and c*fac(b)*math.prod(map(fac,w0)) <= fac(l),
+                        "ordered multiplicities", w0)
+            words = after
+
+        for N in (2, 4, 13, 50, 200):
+            for r in range(1, N+1):
+                for p in (2., 2*N/r):
+                    for tau in (1e-7, 0.4, .78):
+                        h = tau/(128*r)
+                        base = sqrt(N/tau)
+                        require(sqrt(p/h)/base <= 16.0000001
+                                and r*sqrt(p*h)/base < .13
+                                and (r+1)*h < .016
+                                and (tau/(tau-h/3))**(r/2) <= 1.01, "scales")
+
+
+    def mixture_coefficient():
+        # Differential operator in u=1/w, b, z and g=logistic(z).
+        # D u=-2u^2, D z=-(z+b)u-(g-1/2)u^2 and D g=g(1-g)D z.
+        dz = {(1,0,1,0): -1, (1,1,0,0): -1, (2,0,0,1): -1, (2,0,0,0): Q(1,2)}
+        score = {(0,1,0,0): -1, (0,0,1,0): -1, (1,0,0,1): 1, (1,0,0,0): Q(-1,2)}
+
+        def evolve(poly):
+            out = {}
+            def push(key, v):
+                out[key] = out.get(key, 0)+v
+            for (u,b,z,g), a in poly.items():
+                if u:
+                    push((u+1,b,z,g), -2*u*a)
+                for (i,j,k,m), t in dz.items():
+                    if z:
+                        push((u+i,b+j,z-1+k,g+m), z*a*t)
+                    if g:
+                        push((u+i,b+j,z+k,g+m), g*a*t)
+                        push((u+i,b+j,z+k,g+1+m), -g*a*t)
+            return {k:v for k,v in out.items() if v}
+
+        # Independent Taylor division for 1/(1+exp(-x)).
+        deriv = [Q(1,2)]
+        for n in range(1, 14):
+            deriv.append(-sum(comb(n,j)*(-1)**j*deriv[n-j] for j in range(1,n+1))/2)
+            score = evolve(score)
+            if n < 2:
+                continue
+            require(max(b for u,b,z,g in score) == n, "mixture degree")
+            lead = sum(c*Q(1,3)**u*Q(1,2)**g for (u,b,z,g), c in score.items()
+                       if b == n and not z)
+            require(lead == (-1)**n*deriv[n]/3**(n+1), "logistic derivative", n)
+            if n % 2:
+                require(abs(deriv[n]) >= fac(n)/math.pi**(n+1), "poles", n)
+            leg = [(-1)**(n-j)*comb(n,j)*comb(n+j,j) for j in range(n+1)]
+            for k in range(n):
+                require(sum(Q(v,j+k+1) for j,v in enumerate(leg)) == 0,
+                        "Legendre orthogonality")
+            require(sum(Q(u*v,i+j+1) for i,u in enumerate(leg) for j,v in enumerate(leg))
+                    == Q(1,2*n+1), "Legendre norm")
+
+
+    def stencil_and_marks():
+        for k in range(1, 14):
+            c = [(-1)**(i-1)*comb(k,i) for i in range(1,k+1)]
+            for j in range(k):
+                require(sum(a*i**j for i,a in enumerate(c,1)) == int(j == 0),
+                        "stencil", k, j)
+            require(sum(abs(a) for a in c) == 2**k-1, "norm")
+        # Different directions at each radius fail even on the linear-in-r term.
+        for k in (2,3,6,9):
+            v = [(-1)**(i-1)*comb(k,i)*i for i in range(1,k+1)]
+            shared, independent = sum(v)**2, sum(a*a for a in v)
+            require(shared == 0 and independent >= 2*k*k,"jitter control")
+        for ratio in (.001, .1, .2, .4, 1, 2, 4):
+            cut = (1-ratio**2/2)/ratio
+            prob = .5*math.erfc(cut/sqrt(2))
+            require(prob <= 8*ratio**2, "mark tail")
+            for z in (-2., 0., cut-.1, cut+.1):
+                ell = ((z+ratio)**2-z*z)/2
+                require((ell > 1) == (z > cut), "likelihood boundary")
+
+
+    def reflection():
+        # An adaptive scalar example with a common denominator.
+        eig = [Q(i,4) for i in range(4,16)]
+        starts = [[Q((-1)**(i+j)*(i+j+1),i+1) for i in range(len(eig))] for j in range(5)]
+        vals = [Q(0)]*len(eig)
+        poles, coeff = [], []
+        for j in range(4):
+            v = 1+abs(vals[j])
+            poles.append(v)
+            vals = [-(y+x)/(v+t) for y,x,t in zip(vals,starts[j],eig)]
+            coeff = [-p for p in coeff]+[-1]
+        for i,x in enumerate(eig):
+            def q(t):
+                return math.prod(t+v for v in poles)
+            def numer(t):
+                return [c*math.prod(t+v for v in poles[:j]) for j,c in enumerate(coeff)]
+            def U(t):
+                return sum(v*v for v in numer(t))-t*q(t)**2
+            require(vals[i]*q(x) == sum(z*g[i] for z,g in zip(numer(x),starts)),
+                    "adaptive denominator")
+            require(U(-x) >= x*q(-x)**2, "reflection inequality")
+        for h in (1., .2, .03125):
+            for z in (1., 1.0000001, math.exp(.5*h), 2.5+1.e-6j, -.9j, -2.):
+                grid = [j*h for j in range(-100,101)]
+                del grid[min(range(len(grid)), key=lambda j: abs(grid[j]-math.log(abs(z))))]
+                total = 0.
+                for s in grid:
+                    x = math.exp(s)
+                    gap = abs(s-math.log(abs(z)))
+                    u = math.exp(-gap)
+                    cost = abs(math.log(abs((x+z)/(x-z))))
+                    require(gap >= h/2-1e-12 and cost <= math.log((1+u)/(1-u))+1e-10,
+                            "deleted root")
+                    total += h*cost
+                require(total < 16, "root budget")
+
+
+    def scalar_path():
+        def f(x):
+            return .5*math.tanh(x*.5)
+        def solve(l, b, zeta, r, n=128):
+            u = l
+            h = r/n
+            for j in range(n):
+                s = j*h
+                k1 = zeta*f(s*u-b)
+                k2 = zeta*f((s+h/2)*(u+h*k1/2)-b)
+                k3 = zeta*f((s+h/2)*(u+h*k2/2)-b)
+                k4 = zeta*f((s+h)*(u+h*k3)-b)
+                u += h*(k1+2*k2+2*k3+k4)/6
+            return u, -u+zeta*r*f(r*u-b)
+
+        # Verify the mixture CDF, physical score normalization and derivative
+        # extraction independently at moderate parameters.
+        for l,b in ((-1.,.3),(.0,-.8),(.7,1.),(2.,.1)):
+            for s,t in [(1.,.2),(4.,3.),(64.,.01)]:
+                a = .8
+                r = 1/sqrt(1+2*t/s)
+                u,v = solve(l,b,a*a,r)
+                pos = sqrt(s)*(u/r-a*a*f(-b))/a
+                prior = .5+f(-b)
+                cdf, density, deriv = 0., 0., 0.
+                for p,sgn in ((prior,1),(1-prior,-1)):
+                    mu = sqrt(s)*a*(sgn/2-f(-b))
+                    dev = pos-mu
+                    rho = p*math.exp(-dev**2/(2*(s+2*t)))
+                    cdf += p*.5*math.erfc(-dev/sqrt(2*(s+2*t)))
+                    density += rho
+                    deriv -= rho*dev/(s+2*t)
+                near(cdf,.5*math.erfc(-l/a/sqrt(2)),1e-9)
+                near(sqrt(2*t)*deriv/density,sqrt(1-r*r)*v/a,1e-9)
+                # An antiderivative of f(l*s-b) in s.
+                avg = ((math.log(math.cosh((l*r-b)/2))-math.log(math.cosh(b/2)))/l
+                       if l else r*f(-b))
+                step = 1e-4
+                up,vp = solve(l,b,step,r)
+                um,vm = solve(l,b,-step,r)
+                near((up-um)/(2*step),avg,1e-8)
+                near((vp-vm)/(2*step),r*f(l*r-b)-avg,1e-8)
+
+        # Differentiate at zero using only observations at zeta in [rho,2*rho].
+        for m in range(1,11):
+            nodes = [Q(m+j,100*m) for j in range(m+1)]
+            coefs = []
+            for j,x in enumerate(nodes):
+                base = math.prod(-y/(x-y) for k,y in enumerate(nodes) if j != k)
+                coefs.append(-base*sum(1/y for k,y in enumerate(nodes) if j != k))
+            for order in range(m+1):
+                require(sum(c*y**order for c,y in zip(coefs,nodes)) == int(order == 1),
+                        "extrapolated derivative polynomial")
+            require(sum(map(abs,coefs)) <= 100*(6*math.e)**m, "extrapolation cost")
+
+
+    def carried_slots():
+        # One factor has all exterior slots on its input side. B also has a
+        # free input. The actual flattening has an identity on the carried slot.
+        rng = random.Random(SEED+4)
+        for i, j, k, n in [(2,3,4,5),(3,4,2,6),(6,2,3,4)]:
+            a = [[rng.gauss(0.,1.) for x in range(i)] for s in range(k)]
+            b = {(y,z,s):rng.gauss(0.,1.) for y in range(j)
+                 for z in range(n) for s in range(k)}
+            c = [[sum(a[s][x]*b[y,z,s] for s in range(k))
+                  for x in range(i) for y in range(j)] for z in range(n)]
+            lifted = [[a[s][x]*int(y == u) for x in range(i) for y in range(j)]
+                      for s in range(k) for u in range(j)]
+            t = [[b[u,z,s] for s in range(k) for u in range(j)] for z in range(n)]
+            for row,ref in zip(mul(t,lifted),c):
+                for x,y in zip(row,ref):
+                    near(x,y)
+            vals = sv_sq(a)
+            lifted_vals = sv_sq(lifted)
+            near(vals[0], lifted_vals[0])
+            near(sum(lifted_vals),j*sum(vals))
+            require(sum(lifted_vals) > sum(vals), "no finite-p isometry")
+            parts = [sv_sq(flatten(b,(j,n,k),r)) for r in range(3)]
+            sv = sv_sq(c)
+            rhs = 0.
+            for r in range(len(sv)):
+                if r < len(vals):
+                    rhs += vals[r]*max([s[r] if r < len(s) else 0. for s in parts])
+                require(sum(sv[:r+1]) <= 64*rhs+1e-10, "mixed split")
+
+
+    def eliminated_rows():
+        # Recompute (39) in two ways, on signed scalar combinations. The
+        # fallback is a Gaussian score with zero residual and full propagation.
+        t = [6.,2.,1.25,.3,0.]
+        p = [1.2,-.1,.3,-.2,.65]
+        coeff = [[],[-.9],[.5,.12],[-.4,-.6,.8],[1.,-1.1,.3,.7]]
+        def f(arg):
+            return .5*math.tanh(.5*arg)
+        for S in (1.,2.,16.,128.):
+            w = [sqrt(S+2*u) for u in t]
+            r = [sqrt(S)/y for y in w]
+            v = [sqrt(2*u*S)/(S+2*u) for u in t]
+            for keep in ([0,1,2,3],[0,2,3],[1,2],[0,3],[]):
+                rows = list(range(5))
+                A,B = {},{}
+                for j in rows:
+                    A[j] = p[j]/w[j]
+                    B[j] = [0.]*5
+                    for i in rows:
+                        if i >= j:
+                            break
+                        mult = coeff[j][i]/w[j]
+                        fact = -mult*sqrt(2*t[i])/w[i]
+                        A[j] += fact*A[i]
+                        B[j][i] += mult
+                        for s in range(i):
+                            B[j][s] += fact*B[i][s]
+                for a,b,z in [(1.1,1.4,3.),(.15,-2.,-1.),(.5,0.,0.)]:
+                    replies, hh = {}, {}
+                    for j in rows:
+                        x = p[j]*z+sum(coeff[j][i]*value for i,value in replies.items())
+                        # Compute the physical mixture score by Bayes' rule.
+                        num = den = 0.
+                        for prob,pm in ((.5+f(-b),1),(.5-f(-b),-1)):
+                            mu = sqrt(S)*a*(pm/2-f(-b))
+                            wt = prob*math.exp(-.5*((x-mu)/w[j])**2)
+                            num += wt*(mu-x)/w[j]**2
+                            den += wt
+                        actual = sqrt(2*t[j])*num/den
+                        fallback = -sqrt(2*t[j])*x/w[j]**2
+                        require(abs(actual-fallback) <= .5*a+1e-12, "fallback bound")
+                        replies[j] = actual if j in keep else fallback
+                        h = A[j]*z+sum(B[j][i]*a*v[i]*(
+                            f(a*r[i]*hi+a*a*r[i]**2*f(-b)-b)-f(-b))
+                            for i,hi in hh.items() if i in keep)
+                        near(x/w[j],h)
+                        hh[j] = h
+        # Fixed level over a much longer list of dyadic scales.
+        for t0 in (1.e-18, .5, 1., 33., 2.e18):
+            wsum = sum(sqrt(2*t0/S)/(1+2*t0/S) for S in
+                       (2.**j for j in range(-120,120)))
+            require(wsum < 2/(1-1/sqrt(2)), "dyadic summation")
+
+
+    def schedule_and_error_budget():
+        # Log units avoid evaluating d, K0 or any exponentially small time.
+        for A, C in [(1., .015625), (2., 1.), (8., 9.)]:
+            beta = min(1., C)/1000
+            ds = A+C+10
+            mass = 40*ds
+            R = 100001*mass/beta
+            theta = beta/(100*mass)
+            require(40*beta < C and 20*beta < C and 12*beta < 6*ds, "marks")
+            order = int((12*ds+2)/(2*beta))+1
+            require(2*beta*order > 12*ds+2, "stencil")
+            count = 2+ceil(ds/beta)
+            require(2*beta*count > ds and 10*ds-1 > 4*ds, "restarts")
+            for L in (1e14, 1e17, 1e21):
+                jmax = ceil(log(mass*L/R)/math.log1p(theta))
+                require(R*exp((jmax-1)*math.log1p(theta)) < mass*L
+                        <= R*exp(jmax*math.log1p(theta)), "geometric endpoint")
+                # Sum before ceiling and the corresponding schedule integral.
+                cont = mass*L/R * (-math.expm1(-(jmax+1)*math.log1p(theta)))
+                near(cont, mass*L*(1/R-1/(R*exp((jmax+1)*math.log1p(theta)))))
+                bound = mass*L/R*(1+theta)/theta
+                require(cont*(1+theta)/theta <= bound*(1+1e-14), "prefix budget")
+                for j in [0, 1, jmax//2, jmax-1, jmax]:
+                    W = R*exp(j*math.log1p(theta))
+                    n = ceil(mass*L/W)
+                    m = 1 << (8*n-1).bit_length()
+                    require(1 <= n <= ceil(L) and 8*n <= m < 16*n, "orders")
+                    require(W*n >= mass*L*(1-1e-14)
+                            and (m-2*n-1)*W/2 >= (6*ds+beta/10)*L, "tail")
+                    require(log(n)+.5*L-W*n < -10*ds*L, "integral remainder")
+                    require(200*n*log(4*math.e) <= beta*L/10, "interpolation")
+                    if j < jmax:
+                        require(n*(theta*W+log(4*math.e)) <= beta*L/5, "extension")
+                    for k in [2, m//2, m]:
+                        lr = -beta*L/k
+                        loss = 8*k*log(4*math.e)-(k-1)*lr
+                        require(loss <= 1.1*beta*L and loss-6*beta*L <= -4*beta*L
+                                and loss+(8*k+1)*lr <= -4*beta*L, "short radius")
+                        # Omitting the index shift can charge a whole high power.
+                        if k == 2 and m >= 32:
+                            require(-(m-2)*lr > 6*beta*L, "unshifted loss")
+                J = ceil(A*L)
+                n0 = ceil(13*sqrt(L))
+                h = 1/n0
+                near(J*n0*h, J)
+                near(J*n0*(2*h)**2/(4*h), J)
+                require(log(J*n0*L*log(L))+(40*beta-C)*L < 0, "mark absorption")
+                lo = -(2*A+2)*L-log(2.)
+                goal = log(2)+(1+2*A)*L
+                it = ceil((goal-lo)/log(2))
+                require(it <= (4*A+4)*L/log(2)+5, "endpoints")
+                require(.5*(log(2)+L-log(8)-goal) <= -A*L+1, "initial translation")
+                require(L+.5*(lo-log(2)) <= -A*L+1, "final translation")
+        # Explicit geometric list at reduced constants. Directly compare its sum.
+        for M, R, theta in [(43., 5., .25), (925., 7., .03), (173., 6., .11)]:
+            ws = [R]
+            while ws[-1] < M:
+                ws.append(ws[-1]*(1+theta))
+            ns = [ceil(M/u) for u in ws]
+            require(ns[-1] == 1 and all(x >= y for x,y in zip(ns,ns[1:])),
+                    "nested degrees")
+            require(sum(ns) <= len(ns)+(M/R)*(1+theta)/theta, "sum of ceilings")
+            for w, v, n in zip(ws,ws[1:],ns):
+                require(n*(v-w) <= 2*theta*M+1e-9, "logarithmic jump")
+
+
+    def ev(coef, x):
+        y = 0
+        for v in reversed(coef):
+            y = y*x+v
+        return y
+
+
+    def interp(xs, vals, keep=None):
+        """Newton divided differences, then convert the needed low powers."""
+        vals = list(vals)
+        n = len(xs)
+        if keep is None:
+            keep = n
+        for j in range(1,n):
+            for i in range(n-1,j-1,-1):
+                vals[i] = (vals[i]-vals[i-1])/(xs[i]-xs[i-j])
+        out = [vals[-1]]
+        for i in range(n-2,-1,-1):
+            out = [vals[i]-xs[i]*out[0]] + [
+                out[k-1] - (out[k]*xs[i] if k < len(out) else 0)
+                for k in range(1,min(keep,len(out)+1))]
+        return out
+
+
+    def conv(a,b):
+        out = [0]*(len(a)+len(b)-1)
+        for i,x in enumerate(a):
+            for j,y in enumerate(b):
+                out[i+j] += x*y
+        return out
+
+
+    def short_product():
+        for degree in range(1,12):
+            for left in [0,Q(1,2)]:
+                xs = [left+(1-left)*Q(i,degree) for i in range(degree+1)]
+                cards = [interp(xs,[int(j == i) for j in range(len(xs))])
+                         for i in range(len(xs))]
+                require(sum(abs(v) for a in cards for v in a)
+                        <= (4*math.e/(1-left))**degree, "cardinal norm")
+                for k in range(degree+1):
+                    require(interp(xs,[x**k for x in xs]) == [
+                        int(k == j) for j in range(degree+1)], "moment interpolation")
+        for k in [1,2,3,5,7]:
+            # d^(-beta) is eps. Exact root so r is rational.
+            r = Q(1,10000)
+            eps = r**k
+            xs = [r*Q(i,8*k) for i in range(8*k+1)]
+            a = [Q((-1)**j, 2**j) for j in range(9*k+3)]
+            u = [Q(2-3*j,j+3) for j in range(k)]
+            truth = conv(a,u)
+            norm = sum(map(abs,u))
+            vals = [ev(u,x)*ev(a,x)+norm*eps**6*(-1)**i
+                    for i,x in enumerate(xs)]
+            data = interp(xs,vals,k)
+            diff = sum(abs(c-v) for c,v in zip(data,truth))
+            tail = sum(map(abs,truth[8*k+1:]))*r**(8*k+1)
+            multiplier = Q(11**(8*k),1)*r**(1-k)
+            require(diff <= multiplier*(norm*eps**6+tail), "contaminated product")
+            require(diff <= norm*eps**4 and diff > 0, "relative error")
+            clean = interp(xs,[ev(truth[:8*k+1],x) for x in xs],k)
+            require(clean == truth[:k], "low coefficient identity")
+        # Same absolute additive error after each rescaling would not be relative.
+        eps = Q(1,1000)
+        require(eps**6 > eps**4 * eps**3, "normalization needed")
+
+
+    def block_solve(work, prod, add, scale, time):
+        """Generic implementation of (24). The product callback sees only the left half."""
+        m = len(work)
+        require(m > 0 and m & (m-1) == 0, "binary grid")
+        def walk(l,k):
+            if k == 1:
+                return
+            mid = l+k//2
+            walk(l,k//2)
+            est = prod(work[l:mid], k, l)
+            for j in range(mid,l+k):
+                work[j] = add(work[j],scale(est[j-1-l],time/j))
+            walk(mid,k//2)
+        walk(0,m)
+        return work
+
+
+    def recurrence():
+        # Noncommuting exact matrix polynomial, with a worst-sign block perturbation.
+        def add(x,y):
+            return tuple(a+b for a,b in zip(x,y))
+        def scale(x,t):
+            return tuple(a*t for a in x)
+        def nrm(x):
+            return sum(map(abs,x))
+        zero = (Q(0),Q(0))
+        def apply(j,u):
+            x,y = u
+            v = (x+2*y,y) if j%2 else (-x,2*x-y)
+            return scale(v,Q(1,2**(j+1)))
+        require(apply(1,apply(0,(0,1))) != apply(0,apply(1,(0,1))), "noncommutation")
+        T = Q(1,16)
+        for m in (8,16,32,64):
+            b = [(Q(2*j-1,3**j),Q((-1)**j,4**j)) if j <= m//4+1 else zero
+                 for j in range(m)]
+            def step(data,j):
+                z = zero
+                for i in range(j):
+                    z = add(z,apply(j-i-1,data[i]))
+                return add(b[j],scale(z,T/j)) if j else b[j]
+            ref = []
+            for j in range(m):
+                ref.append(step(ref,j))
+            for tol in [Q(0),Q(1,10**6)]:
+                visited = []
+                sizes = []
+                def prod(left,k,l):
+                    out = [zero]*k
+                    for i,u in enumerate(left):
+                        for j in range(k-i):
+                            out[j+i] = add(out[j+i],apply(j,u))
+                    out[k-2] = add(out[k-2], (tol*sum(map(nrm,left)),0))
+                    sizes.append(k)
+                    visited.extend((i,j) for i in range(l,l+k//2)
+                                   for j in range(l+k//2,l+k))
+                    return out
+                got = block_solve(list(b),prod,add,scale,T)
+                require(sorted(visited) == [(i,j) for i in range(m) for j in range(i+1,m)],
+                        "triangular partition")
+                require(sum(sizes) == m*(m.bit_length()-1) and len(sizes)==m-1,
+                        "query count")
+                residual = sum(nrm(add(step(got,j),scale(u,-1))) for j,u in enumerate(got))
+                diff = sum(nrm(add(x,scale(y,-1))) for x,y in zip(ref,got))
+                require(residual <= T*tol*(m.bit_length()-1)*sum(map(nrm,got)),
+                        "residual sum")
+                require(3*diff <= 4*residual and (diff>0) == bool(tol),
+                        "nonamplifying recurrence")
+
+
+
+    def gauss01(n):
+        """Gauss-Legendre quadrature, Decimal at the current precision."""
+        def leg(x):
+            p,q = D(1),x
+            for j in range(2,n+1):
+                p,q = q,((2*j-1)*x*q-(j-1)*p)/j
+            return q,n*(x*q-p)/(x*x-1)
+        grid = []
+        for i in range(1,n+1):
+            x = D(str(math.cos(pi*(i-.25)/(n+.5))))
+            for _ in range(10):
+                v,der = leg(x)
+                x -= v/der
+            v,der = leg(x)
+            require(abs(v) < D("1e-60"), "Legendre root")
+            grid.append(((1+x)/2, 1/((1-x*x)*der*der)))
+        return list(zip(*sorted(grid)))
+
+
+    def gauss_integrated():
+        with localcontext() as ctx:
+            ctx.prec = 95
+            for n in (2,3,5,9,17):
+                xs,ws = gauss01(n)
+                require(min(ws)>0, "positive")
+                for j in range(2*n):
+                    require(abs(sum(w*x**j for x,w in zip(xs,ws))-D(1)/(j+1))
+                            < D("1e-75"), "Gauss moment",n,j)
+                data = [D(((-1)**i)*(i+2)) for i in range(n)]
+                a = interp(xs,data)
+                t2 = sum(v/(j+1) for j,v in enumerate(conv(a,a)))
+                bound = sum(w*y*y for w,y in zip(ws,data))
+                require(abs(t2-bound) < D('1e-60'), "integrated norm")
+                integral = [D(0)]+[v/(j+1) for j,v in enumerate(a)]
+                for i in range(65):
+                    require(ev(integral,D(i)/64)**2 <= bound, "sup primitive")
+
+
+    def numerical_panel():
+        # Reduced orders and radii. Real evaluations only, no true Jacobian used.
+        # An independent draw for each stencil, fixed across radii in the stencil.
+        with localcontext() as ctx:
+            ctx.prec = 138
+            s = D("1.5")
+            H = D(".01")
+            a0 = D("1e-12")
+            sigma = D("1e-26")
+            c0 = (4,-6,4,-1)
+            grids = {n:gauss01(2*n+1)[0] for n in (1,2)}
+            def run(x0, mixture, eps, seed, check_ratios=False):
+                rng = random.Random(seed)
+                x = D(str(x0))
+                P = [x]
+                prev = H/4
+                calls = 0
+                errors = []
+                # Two increasing prefixes then one final uncompressed correction.
+                for T,n,last in [(H/4,1,False),(H,2,False),(H,2,True)]:
+                    P = [c*(T/prev)**j for j,c in enumerate(P)]
+                    prev = T
+                    def score(t,y):
+                        nonlocal calls
+                        z = D(str(rng.gauss(0,1)))
+                        ans = D(0)
+                        if check_ratios:
+                            # Exact scalar Gaussian reverse flow at this request.
+                            ref = x*((1+2*(s-T*t))/(1+2*s)).sqrt()
+                        for i,c in enumerate(c0,1):
+                            r = sigma*i/len(c0)
+                            if check_ratios:
+                                shift = (y-ref)/r
+                                require(z*shift+shift*shift/2 <= 1, "probe likelihood")
+                            v = s-T*t+r*r/2
+                            w = 1+2*v
+                            u = y+r*z
+                            post = (1/(1+(D(".8")-(u-D(".5"))/w).exp())
+                                    if mixture else 0)
+                            er = 0
+                            if eps:
+                                er = eps*(1 if int(u*100003)%2 else -1)/(2*v).sqrt()
+                            ans += c*((post-u)/w+er)
+                            calls += 1
+                        return ans
+                    ts = grids[n]
+                    z = [score(t,ev(P,t)) for t in ts]
+                    b = [x]+[T*c/(j+1) for j,c in enumerate(interp(ts,z))]
+                    for j,c in enumerate(P):
+                        b[j] -= c
+                    def prod(left,k,l):
+                        norm = sum(map(abs,left))
+                        v = [c/norm if norm else D(0) for c in left]
+                        r = D("0.12")**(D(1)/k)
+                        pts = [r*i/(8*k) for i in range(8*k+1)]
+                        values = []
+                        for t in pts:
+                            p = ev(P,t)
+                            values.append((score(t,p+a0*ev(v,t))-score(t,p))/a0)
+                        return [norm*c for c in interp(pts,values,k)]
+                    m = 1 << (8*n-1).bit_length()
+                    U = block_solve(b+[D(0)]*(m-len(b)),prod,
+                                    lambda a,b:a+b,lambda a,b:a*b,T)
+                    for i,val in enumerate(P):
+                        U[i] += val
+                    if last:
+                        P = U
+                    else:
+                        xs = [D(i)/n for i in range(n+1)]
+                        P = interp(xs,[ev(U,t) for t in xs])
+                    y = float(sum(P))
+                    def cdf(v,x):
+                        p = 1/(1+exp(.8)) if mixture else 0
+                        return sum(w*.5*math.erfc((mu-x)/sqrt(2+4*v))
+                                   for mu,w in [(0,1-p),(1,p)])
+                    errors.append(abs(cdf(float(s-T),y)-cdf(float(s),x0)))
+                count = 0
+                for n in (1,2,2):
+                    m = 1 << (8*n-1).bit_length()
+                    count += len(c0)*(2*n+1+2*(8*m*(m.bit_length()-1)+m-1))
+                require(calls==count,"real probe count",calls,count)
+                return sum(P),errors
+            # For exact Gaussian scores the same schedule is linear in x, and
+            # cancels the shared odd jitter part exactly. Check the added kick.
+            y0,_ = run(0.,False,D(0),1)
+            y1,_ = run(1.,False,D(0),2)
+            y2,_ = run(-2.,False,D(0),3)
+            y0,y1,y2 = map(float,(y0,y1,y2))
+            near(y2-y0,-2*(y1-y0),1e-12)
+            near(y0,0.,1e-12)
+            near((y1-y0)**2*float(1+2*s)+float(H),float(1+2*s-H),1e-11)
+            for x in (-1.25, .5, 3.):
+                y,errs = run(x,True,D(0),43)
+                altered,errs2 = run(x,True,D("1e-98"),43)
+                require(max(errs)<1e-7 and errs[-1]<2e-11, "mixture CDF",x,errs)
+                require(0 < abs(altered-y)<D("1e-9") and errs2[-1]<2e-10, "Borel field",x,errs2)
+
+
+            # One run with a nontrivial jitter radius well above all shifts.
+            # This checks the likelihood condition at every real probe.
+            H = D('1e-8')
+            sigma = D('1e-5')
+            c0 = [(-1)**(i-1)*comb(21,i) for i in range(1,22)]
+            val,_ = run(1.25,False,D('1e-98'),561,True)
+            ref = D('1.25')*((1+2*(s-H))/(1+2*s)).sqrt()
+            require(abs(val-ref) < D('1e-27'), "marked Gaussian finite trajectory",val-ref)
+
+
+    def tilt_moments():
+        # Verify the centered perturbation using conditional heat convolution,
+        # and compute the real and imaginary first variations independently.
+        def integral_gauss(fun, n=320):
+            h = 20/n
+            return sum(h*exp(-z*z/2)/sqrt(2*pi)*fun(z)
+                       for z in (-10+(i+.5)*h for i in range(n)))
+        for w in (.9,2.7,4.6):
+            def f(r,x):
+                return exp(-(1-r*r)*w*w/2)*cmath.exp(1j*r*w*x)-exp(-w*w/2)
+            def fp(r,x):
+                return 1j*w*r*(f(r,x)+exp(-w*w/2))
+            for r in (0.,.15,.73,1.):
+                near(integral_gauss(lambda z:f(r,z)),0.)
+                for x in (-2.,.1,1.5):
+                    near(integral_gauss(lambda z:f(1,r*x+sqrt(1-r*r)*z)),f(r,x))
+                    delta = .00015
+                    # Normalized score at correlated noisy observation from Bayes.
+                    for part in (lambda y:y.real, lambda y:y.imag):
+                        def bayes(z):
+                            return 1+delta*part(f(1,r*x+sqrt(1-r*r)*z))
+                        num = integral_gauss(lambda z:z*bayes(z))
+                        den = integral_gauss(bayes)
+                        truth = delta*sqrt(1-r*r)*part(fp(r,x))/(1+delta*part(f(r,x)))
+                        near(r*num/den,truth)
+                for u in (.5*w,.87*w,w):
+                    lhs = integral_gauss(lambda z:cmath.exp(-1j*u*z)*f(r,z))
+                    near(lhs,exp(-.5*(w*w+u*u))*math.expm1(w*u*r))
+                    for rho in (-1.,-.61,0.,.29,1.):
+                        # Average over the perpendicular Gaussian analytically.
+                        val = integral_gauss(lambda z:cmath.exp(-1j*u*rho*z)*fp(r,z))
+                        val *= -1j*u*sqrt(1-r*r)*exp(-.5*u*u*(1-rho*rho))
+                        near(val,u*w*r*sqrt(1-r*r)*exp(-.5*(w*w+u*u)+w*u*r*rho))
+            # Finite perturbation, with the orthogonal direction integrated analytically.
+            r,u,rho = .6,.75*w,-.4
+            def finite(delta):
+                def fn(z):
+                    def tilted(part):
+                        d = delta*sqrt(1-r*r)*part(fp(r,z))/(1+delta*part(f(r,z)))
+                        return cmath.exp(-1j*u*d)
+                    return cmath.exp(-1j*u*rho*z)*(
+                        tilted(lambda y:y.real)+1j*tilted(lambda y:y.imag))
+                return exp(-u*u*(1-rho*rho)/2)*integral_gauss(fn)
+            dt = 1.e-5
+            deriv = (finite(dt)-finite(-dt))/(2*dt)
+            near(deriv,u*w*r*sqrt(1-r*r)*exp(-.5*(w*w+u*u)+w*u*r*rho),2.e-9)
+        # Uniform Hessian promise, Gaussian control and exponential losses.
+        for L in (1.e3,5.e4,1.e6):
+            mu = .0001
+            m = ceil(100*mu*L)
+            for k in range(int(mu*L)+1):
+                require(math.lgamma(1+k)-k*log(mu*L)<=1e-9,"coefficient rescaling")
+            require((-.05+.002+mu)<-.04, "first variation")
+            require(-.04*L+m*log(8*math.e)<-.003*L, "measured error")
+            require(.001*L+mu*L+(m+1)*log(math.e/100)+m*log(8*math.e)<-.003*L,
+                    "exponential tail")
+            require(-.003+mu*log(9)<0, "Chebyshev loss")
+            for S in (2.,4.,128.,65536.):
+                for u in (1.,.02,.0001):
+                    var = 1+(S-1)*u
+                    r2 = S*u/var
+                    require(4*exp(-.05*L)*mu*L*r2 <= (S-1)*u, "OU perturbation")
+        # Exact recovery of a truncated exponential moment difference on [1/2,1].
+        for m in (3,6,10,17):
+            rj = Q(7,9)
+            loc = [Q(-1,3),Q(4,9),0,Q(2,5)]
+            wt = [Q(-2,11),Q(1,2),Q(3,7),Q(-3,10)]
+            a = Q(m,3)
+            def taylor(x):
+                return sum(x**k/fac(k) for k in range(m+1))
+            xs = [Q(m+i,2*m) for i in range(m+1)]
+            data = [sum(rj*(a*x*rj)**k/fac(k+1) for k in range(m+1))
+                    -sum(c*taylor(a*x*y) for c,y in zip(wt,loc)) for x in xs]
+            co = interp(xs,data)
+            for j in range(m+1):
+                require(co[j]*fac(j)/a**j == rj**(j+1)/(j+1)
+                        -sum(c*y**j for c,y in zip(wt,loc)), "tilted moments")
+
+
+    def record_tests():
+        def cheb(x,k):
+            a,b = 1,x
+            for _ in range(k):
+                a,b = b,2*x*b-a
+            return a
+        for R in (Q(1,4),Q(1,2),Q(2,3)):
+            prev,cur = [1],[0,1/R]
+            for k in range(1,14):
+                poly = conv(cur,cur)
+                require(sum(map(abs,poly))<=9**(2*k),"record polynomial")
+                for j in range(-20,21):
+                    x = R*j/20
+                    require(0<=ev(poly,x)<=1 and ev(poly,x)==cheb(x/R,k)**2,
+                            "signed projected nodes")
+                for new in [R+Q(1,5000),R+Q(1,10),Q(1)]:
+                    delta = float(new-R)
+                    area = sum(v*new**(i+1)/(i+1) for i,v in enumerate(poly))
+                    require(float(area) >= delta/8*exp(k*sqrt(delta)), "record integral")
+                prev,cur = cur,[x-y for x,y in zip([0]+[2*z/R for z in cur],prev+[0,0])]
+        # Crossing and dyadic counting with nonmonotone and repeated levels.
+        rng = random.Random(SEED+12)
+        ts = [2**rng.uniform(-10,75) for _ in range(750)]+[.1,29.,29.,6.,1.e-6]
+        scales = [2**i for i in range(70)]
+        count = 0
+        for S in scales:
+            vals = [1/sqrt(1+2*t/S) for t in ts]
+            local = sum(.25<=r<=.75 for r in vals)
+            count += local
+            R, jumps = .25,[]
+            for r in vals+[1.]:
+                if r>R:
+                    jumps.append(r-R)
+                    R = r
+                    if R>=.75:
+                        break
+            require(local+1>=len(jumps) and sum(jumps) >= .5-1e-12,"crossing")
+        require(count <= 6*len(ts),"overlap")
+        for t in ts:
+            hits = [S for S in scales if .25<=1/sqrt(1+2*t/S)<=.75]
+            require(len(hits)<=6 and all(7/18<=t/S<=15/2 for S in hits),"band")
+        # Extension from a zero interval costs exponentially growing weight.
+        for k in range(2,20):
+            x = 1+1/k
+            near(cheb(x,k),math.cosh(k*math.acosh(x)))
+        # A literal counterexample to scalar monotonicity from CDF tests with
+        # two starts. The derivative in the first seed vanishes everywhere.
+        for t in (-2.,-.3,.4,1.8):
+            near(exp(-t*t/2),exp(-.5*((0*t)**2+(1*t)**2)))
+
+
+    def logistic_endpoint():
+        def tc(x,k):
+            a,b = 1,x
+            for _ in range(k):
+                a,b = b,2*x*b-a
+            return a
+        # Test the contour reconstruction for the new moving Chebyshev endpoint.
+        for lam,L,R,r,k in [(8.,18.,.33,.65,2),(13.,50.,.53,.71,4),
+                            (16.,65.,.29,.32,3)]:
+            w = pi/lam
+            def fun(z):
+                y = cmath.tanh(lam*(z-R)/8)
+                require(abs(y)<=1+1e-12,"strip modulus")
+                return cmath.exp(-L*(z-r)**2)*tc(1+2*y,k)**2
+            n = 2400
+            dt = 6/n
+            grid = []
+            for j in range(n):
+                x = -3+(j+.5)*dt
+                v = fun(x+1j*w)
+                near(v.conjugate(),fun(x-1j*w))
+                require(abs(v)<=7**(2*k)*exp(L*w*w-L*(x-r)**2)+1e-120,
+                        "contour growth")
+                grid.append((x,lam/pi*v.imag*dt))
+            for s in [-.3,0.,R*.8,R,r,1.]:
+                value = fsum(y/(1+exp(lam*(x-s))) for x,y in grid)
+                near(value,fun(s).real,1e-8)
+                if s<=R:
+                    require(abs(fun(s))<=1+1e-14,"old nodes")
+            area = fsum(fun((j+.5)*r/n).real for j in range(n))*r/n
+            low = min((r-R)/2,1/sqrt(L))/(4*math.e)
+            require(area>low*exp(.2*k*sqrt(min(1,lam*(r-R)))), "mixture area")
+            for sign in (-1,1):
+                for b in (-2.,0.,1.7):
+                    def g(x):
+                        return .5+.5*math.tanh(x/2)
+                    for s in (0.,R,r,-r):
+                        near(g(sign*lam*s-b)-g(-b),sign*(g(lam*s-sign*b)-g(-sign*b)))
+                    p = fsum(g(sign*lam*r*(j+.5)/n-b) for j in range(n))*r/n
+                    exact = (math.log1p(exp(sign*lam*r-b))-math.log1p(exp(-b)))/(sign*lam)
+                    near(p,exact,1e-7)
+        # Asymptotic exponent margins in the real extrapolation and strip bound.
+        require(-.08+.001*log(6*math.e)<-.06 and
+                .001*log(1200*math.e)-.1<-.06 and
+                .002*log(7)<.004 and -.05<-.04,"mixture budget")
+        for gamma in (0.,.25,.5,.95):
+            for L in (100.,1.e6,1.e16):
+                tau = 4*L**gamma
+                rho = exp(-100)/(1+tau)
+                require(2*rho*tau<=2*exp(-100), "monotone recursion")
+                lam = .01*sqrt(rho*L)
+                near(pi*pi*L/(lam*lam),1e4*pi*pi*(1+tau)*exp(100))
+
+
+
+    def many_nearby_rows():
+        # The polynomial in Y in (35), including repeated and endpoint zeros.
+        def tc(x,b):
+            a,y = 1,x
+            for _ in range(b):
+                a,y=y,2*x*y-a
+            return a
+        def xlog(x):
+            return 0. if x==0. else x*(log(abs(x))-1)
+        for a in [1.,1.9,2.,2.5,2.99999,3.,4.,6.,7.,1000.]:
+            # Analytic integral of log((1+a)/|y-a|), y in [2,3].
+            price = log(1+a)-xlog(3-a)+xlog(2-a)
+            require(price < 4 and (a<=6 or price<=log(7/3)), "cost of a root")
+        require(log(7)+2<4 and 2*log(2)-8/16 > .8,"Jensen constants")
+        for L in (1.e12,1.e15,1.e18):
+            for logT in (0., log(L), 1.e-10*L):
+                log1T = logT+math.log1p(exp(-logT))
+                k = ceil(12*(log(L)+log1T))
+                M = int(.0001*L)
+                b = M//(4*k)
+                require(b>=100 and b>=M/(8*k) and 2*b*(k+k//16)<=M,
+                        "root and degree budget")
+                require(.8*k-log(6)-2*log(b)-.5*log(L)>log(3)+log1T,"growth")
+        for slope in [1.,2.,9.]:
+            for b in (100,121,260):
+                r = .612
+                gap = 64/(slope*b*b)
+                R = r-gap
+                def x(s):
+                    return (1+(s-R)/2 if slope==1 else
+                            1+2*math.tanh(slope*(s-R)/8))
+                def y(s):
+                    return tc(x(s),b)
+                require(y(r)>3 and x(r)>=1+8/(b*b)-1.e-14,"endpoint growth")
+                for j in range(80):
+                    u = -1+(R+1)*j/79
+                    require(abs(y(u))<=1+1e-10,"old strip")
+                def inv(v):
+                    du = math.cosh(math.acosh(v)/b)-1
+                    return R+(2*du if slope==1 else 8*math.atanh(du/2)/slope)
+                for v in (2.,2.4,3.):
+                    pt = inv(v)
+                    near(y(pt),v,1e-9)
+                    h = gap/100000
+                    require((y(pt+h)-y(pt-h))/(2*h) <= 3*slope*b*b, "derivative")
+                roots = [2.,2.16,2.16,2.75,3.,4.]
+                k = 16*len(roots)
+                def P(v):
+                    return v**(2*k)*math.prod(((v-a)/(1+a))**2 for a in roots)
+                require(all(P(a)==0. for a in roots),"annihilation")
+                require(all(0<=P(j/20)<=1 for j in range(-20,21)), "normalization")
+                lo,hi = inv(2),inv(3)
+                area = (hi-lo)/500*fsum(P(y(lo+(i+.5)*(hi-lo)/500)) for i in range(500))
+                require(area>exp(2*k*log(2)-8*len(roots))/(3*slope*b*b),
+                        "endpoint integral")
+                # Thresholds below the output and counting disjoint bands.
+                intervals = [(v-gap,v) for v in
+                             (.4+2*gap*j for j in range(int(.3/(2*gap))+1))]
+                require(intervals[0][0]>=.25 and intervals[-1][1] <=.75 and
+                        len(intervals)*gap >=.15-1e-13 and all(x1<x2 for
+                        (_,x1),(x2,_) in zip(intervals,intervals[1:])), "disjoint bands")
+        # Reconstruct an analytic test with both a repeated near node and a far node.
+        # A small degree keeps cancellation in contour integration moderate.
+        lam,L,R,r,b = 10.,28.,.48,.55,2
+        h = pi/lam
+        def Y(z):
+            return tc(1+2*cmath.tanh(lam*(z-R)/8),b)
+        ys = [Y(s).real for s in (.512,.512,.543)]
+        def H(z):
+            v = Y(z)
+            return cmath.exp(-L*(z-r)**2)*v**2*math.prod(((v-y)/(1+y))**2 for y in ys)
+        n = 2600
+        grid = [(-3+(j+.5)*6/n) for j in range(n)]
+        vals = [H(v+1j*h).imag * lam/pi*6/n for v in grid]
+        for s in [-.8,.18,R,.512,.543,r,.68]:
+            recon = fsum(a/(1+exp(lam*(v-s))) for a,v in zip(vals,grid))
+            near(recon,H(s).real,1.e-7)
+            if s in (.512,.543):
+                near(H(s),0.)
+        # A high-degree equispaced interpolant need not work at modest precision.
+        # The first coefficient of the j-th internal cardinal on the m-grid.
+        for m in range(2,13):
+            xs = [Q(i,m) for i in range(m+1)]
+            for j in range(1,m+1):
+                co = interp(xs,[Q(i==j) for i in range(m+1)])
+                require(co[1]==(-1)**(j+1)*Q(m,j)*comb(m,j), "cardinal instability")
+        require(2*comb(256,128)>10**75, "large coefficient")
+
+
+    def prefix_rule():
+        # Feasible finite low-order prefix rules on a mesh of order log(n)/n^2.
+        # The existence argument uses only the minimal l1 norm, not these choices.
+        for n in range(2,10):
+            cells = ceil(8*n*n/log(math.e*n))
+            for j in sorted({(cells+1)//2, 2*cells//3, cells-1, cells}):
+                u = Q(j,cells)
+                require(Q(1,j)<=log(math.e*n)/(4*n*n), "relative mesh")
+                # Approximate Lobatto nodes on this prefix, excluding the endpoint.
+                ids = [min(j-1, round(j*(1-math.cos(pi*i/(n-1)))/2))
+                       for i in range(n)]
+                require(max(ids)<j and len(set(ids))==n,"strict prefix")
+                xs = [Q(i,cells) for i in ids]
+                wt = []
+                for i in range(n):
+                    co = interp(xs,[int(t==i) for t in range(n)])
+                    wt.append(sum(c*u**(v+1)/(v+1) for v,c in enumerate(co)))
+                require(sum(map(abs,wt))<2*u,"bounded example")
+                for v in range(n):
+                    require(sum(w*x**v for w,x in zip(wt,xs))==u**(v+1)/(v+1),
+                            "prefix integral")
+        # Cost is tied to having earlier positions available. Repeating identical
+        # oracle replies with large opposite coefficients has no effect on values.
+        for A in [10**5,10**70]:
+            e = Q(17,31)
+            v = Q(2,5)
+            require(A*e-A*e==0 and 2*v*A>A//2,"large formal responses")
+        # Absolute constants in the moment and probe comparisons.
+        for i in range(-100,101):
+            z = i/1000
+            require(-z-.5*math.log1p(-2*z) <= 4*z*z+1.e-16,"normal mgf")
+        # Evaluate the stopped likelihood bound for a positive integrand using
+        # its Gaussian Laplace transform restricted to the likelihood half-line.
+        for a in [.05,.4,.9,1.4,-.3]:
+            for b in [-1.2,.2,1.]:
+                lim = (1-a*a/2)/a
+                prob = .5*math.erfc(-math.copysign(1,a)*(lim-b)/sqrt(2))
+                require(exp(a*b+.5*b*b)*prob <= math.e*exp(.5*b*b),
+                        "likelihood on nonnegative data")
+
+    tests = (contractions, carried_slots, gaussian_propagation, jet_equations,
+             counting, mixture_coefficient, stencil_and_marks, schedule_and_error_budget,
+             short_product, recurrence, gauss_integrated, numerical_panel, reflection,
+             tilt_moments, record_tests, scalar_path, eliminated_rows, logistic_endpoint,
+             many_nearby_rows, prefix_rule)
+    for test in tests:
+        before = _checked
+        test()
+        if _checked <= before:
+            raise AssertionError(("empty test", test.__name__))
+        print("ok  %s (%d conditions)" % (test.__name__, _checked-before))
+    return len(tests)
+
+
+def curvature_checks_suite():
+    """Precision, curvature and auxiliary approximation tests. Local names keep the fixtures independent."""
+    from decimal import Decimal as D, localcontext
+    from fractions import Fraction as Q
+    from math import (log, exp, ceil, sqrt, log1p, factorial, comb, pi, sin, cos,
+                      fsum, prod, floor)
+    import random
+    import cmath
+
+    SEED = 3802201
+
+
+    def check(ok, *where):
+        global _checked
+        if not ok:
+            raise ArithmeticError(where)
+        _checked += 1
+
+
+    def close(x, y, tol=1e-10):
+        check(abs(x-y) <= tol*max(1, abs(x), abs(y)), 'close', x, y)
+
+
+    def dot(a, b):
+        return sum(x*y for x, y in zip(a, b))
+
+
+    def matvec(a, b):
+        return tuple(dot(row, b) for row in a)
+
+
+    def add(x, y):
+        return tuple(t+s for t, s in zip(x, y))
+
+
+    def scale(a, x):
+        return tuple(a*t for t in x)
+
+
+    def norm1(x):
+        return sum(map(abs, x))
+
+
+    def mm(a, b):
+        return tuple(tuple(dot(x, y) for y in zip(*b)) for x in a)
+
+
+    def eye(n):
+        return tuple(tuple(Q(i == j) for j in range(n)) for i in range(n))
+
+
+    def shift(a, r):
+        return tuple(add(row, scale(r, e)) for row, e in zip(a, eye(len(a))))
+
+
+    def inv(a):
+        n = len(a)
+        w = [list(row)+list(e) for row, e in zip(a, eye(n))]
+        for j in range(n):
+            u = next(i for i in range(j, n) if w[i][j])
+            w[u], w[j] = w[j], w[u]
+            w[j] = [x/w[j][j] for x in w[j]]
+            for i in range(n):
+                if i != j:
+                    w[i] = [x-y*w[i][j] for x, y in zip(w[i], w[j])]
+        ans = tuple(tuple(row[n:]) for row in w)
+        check(mm(a, ans) == eye(n), 'inverse')
+        return ans
+
+
+    def ev(a, t):
+        value = 0
+        for x in reversed(a):
+            value = value*t+x
+        return value
+
+
+    def polyprod(a, b):
+        v = [0]*(len(a)+len(b)-1)
+        for i, x in enumerate(a):
+            for j, y in enumerate(b):
+                v[i+j] += x*y
+        return v
+
+
+    def interp(x, y):
+        """Newton interpolation, matching the rational or Decimal input."""
+        c = list(y)
+        for k in range(1, len(c)):
+            for i in reversed(range(k, len(c))):
+                c[i] = (c[i]-c[i-1])/(x[i]-x[i-k])
+        v = [c[-1]]
+        for i in reversed(range(len(x)-1)):
+            v = polyprod(v, [-x[i], 1])
+            v[0] += c[i]
+        return v
+
+
+    def cache_and_masks():
+        # An adaptive list with exact and very close pairs. Every dyadic grid
+        # through depth 40 collides, the sufficiently fine one couples exactly.
+        pts = [(Q(1), Q(1)), (Q(1), Q(1)+Q(1, 2**57)), (Q(1), Q(1))]
+        def simulate(depth):
+            records, cache, cells = [], {}, {}
+            for i in range(10):
+                p = pts[i] if i < len(pts) else (Q(1+i), Q(records[-1], i+3))
+                if p not in cache:
+                    key = p if depth is None else tuple(floor(v*2**depth) for v in p)
+                    cache[p] = cells.setdefault(key, len(cells)+1)
+                records.append(cache[p])
+            return records
+        fine = simulate(None)
+        check(fine[0] == fine[2] != fine[1] and simulate(57) == fine, 'cache')
+        check(simulate(40) != fine, 'coarse partition must be able to fail')
+
+        # Physical rows with arbitrary start coefficients, signed updates,
+        # failed rows and coordinate masks. Compare elimination at each scale.
+        rng = random.Random(SEED)
+        p, n = 5, 12
+        eta = Q(1, 733)
+        times = [Q(1+i % 4) for i in range(n-1)]+[Q(0)]   # sqrt of added variance
+        for S in [1, 4, 32]:
+            z = [tuple(Q(rng.randint(-7, 7), 9) for _ in range(p)) for l in range(n)]
+            A, B, responses = [], [], []
+            passed = [j % 4 != 1 for j in range(n-1)]+[True]
+            for j, t in enumerate(times):
+                c = tuple(Q(rng.randint(-6, 6), 16) for _ in range(p))
+                h = [Q(rng.randint(-4, 4), 5) for _ in range(j)]
+                x = tuple(dot(c, w) for w in z)
+                ai, bi = c, (Q(0),)*n
+                for i in range(j):
+                    x = add(x, scale(h[i], responses[i]))
+                    fac = -h[i]*times[i]/(S+times[i]**2)
+                    ai = add(ai, scale(fac, A[i]))
+                    bi = add(bi, scale(fac, B[i]))
+                    if passed[i]:
+                        bi = add(bi, scale(h[i], eye(n)[i]))
+                A.append(ai)
+                B.append(bi)
+                for i in range(n):
+                    check(x[i]-dot(ai, z[i]) == bi[i]*eta, 'marker extraction', i, j)
+                    check(abs(bi[i])*eta <= abs(x[i])+norm1(ai), 'marker bound')
+                    if not passed[i]:
+                        check(bi[i] == 0, 'discarded row')
+                score = scale(-t/(S+t*t), x)
+                responses.append(add(score, scale(eta*int(passed[j]), eye(n)[j])))
+        # Reusing a tag permits exact cancellation.
+        check(10**50*eta-10**50*eta == 0 and 10**50*eta > 10**40, 'collision')
+
+
+    def lower_parameters():
+        for L in (1.e16, 1.e20, 1.e32):
+            logL = log(L)
+            for loss in (0, 9*logL, sqrt(L), 1.e-12*L):
+                if loss > 1.e-12*L:
+                    continue
+                J = floor(L/(4*log(2)))
+                q = L**4
+                bound = log(q)+log(L+2*L*sqrt(q+1))+log(2*sqrt(J))
+                check(bound < 9*logL and 9*logL+loss < 1.e-10*L, 'effective precision')
+                check(log(2*J)+12*logL-L*L/2+L+2*loss < -10, 'mask rejection')
+                check(12*logL < .49*L and 2*log(q)-12*logL < log(.0001), 'colors')
+                k = ceil(12*(logL+9*logL+loss+log(2)))
+                b = floor(.0001*L/(4*k))
+                check(b >= 100 and 64/b**2 < .1, 'record test budget')
+                check(-.05*L+log(2e-4*L) < -.04*L, 'sine curvature')
+            for alpha in (.125, .5, .875):
+                close(3*logL-log(L**alpha), (3-alpha)*logL)
+        for x in (1e-30, .005, .25, 1, 17, 1e15):
+            hits = [s for s in range(-200, 201) if .25 <= (1+2*x/2**s)**(-.5) <= .75]
+            check(0 < len(hits) <= 6, 'overlap')
+
+
+    def resolvent_covariance():
+        # The two perturbing matrices do not commute. Inverses are exact.
+        a = ((Q(2), Q(1, 3)), (Q(1, 3), Q(3)))
+        for eps in (Q(1, 7), Q(1, 99991)):
+            b = ((Q(3), Q(1, 3)+eps), (Q(1, 3)+eps, Q(4)))
+            check(mm(a, b) != mm(b, a), 'noncommutation')
+            u = v = eye(2)
+            for k in range(1, 13):
+                u = mm(u, inv(shift(a, k)))
+                v = mm(v, inv(shift(b, k-1)))
+                err = sum((x-y)**2 for r, s in zip(u, v) for x, y in zip(r, s))
+                check(0 < err <= (eps*k*2**k/factorial(k))**2, 'telescoping', k)
+
+
+    def coeff_exp_derivatives(mom):
+        # Taylor derivatives of log M from M' = M (log M)'.
+        out = [Q(0)]
+        for n in range(1, len(mom)):
+            out.append(mom[n]-sum(comb(n-1, j-1)*out[j]*mom[n-j] for j in range(1, n)))
+        return out
+
+
+    def appell_cumulants():
+        # Exact non-Gaussian mgf exp(z^2/2)(1+a cos(z))/(1+a).
+        # This is a cosine tilt of the standard normal by a*exp(1/2).
+        N = 14
+        for m in (1, 2, 5):
+            a = Q(1, 10**(80*m))
+            zeta = 4*a
+            gaussian = [Q(1)]
+            for j in range(1, 2*N+1):
+                gaussian.append(0 if j % 2 else (j-1)*gaussian[j-2])
+            tilt = [1]+[Q(0) if j % 2 else a*(-1)**(j//2)/(1+a) for j in range(1, 2*N+1)]
+            moment = [sum(comb(j, i)*gaussian[i]*tilt[j-i] for i in range(j+1))
+                      for j in range(2*N+1)]
+            app = [[Q(1)]]
+            for j in range(1, N+1):
+                row = [Q(0)]*j+[Q(1)]
+                for k in range(j):
+                    for i, x in enumerate(app[k]):
+                        row[i] -= comb(j, k)*moment[j-k]*x
+                check(dot(row, moment) == 0, 'Appell centering')
+                check([h*row[h] for h in range(1, j+1)] ==
+                      [j*v for v in app[j-1]], 'Appell derivative')
+                app.append(row)
+            gram = [[dot(polyprod(u, v), moment) for v in app] for u in app]
+            for i in range(1, N+1):
+                for j in range(1, N+1):
+                    error = gram[i][j]-(factorial(i) if i == j else 0)
+                    B = sum(k*2**k*factorial(k)*comb(i, k)*comb(j, k) *
+                            max(gram[i-k][i-k], gram[j-k][j-k])
+                            for k in range(1, min(i, j)+1))
+                    check(abs(error) <= zeta*B, 'covariance recursion')
+                    reconstructed = sum(comb(i, l)*comb(j, k)*moment[i-l]*moment[j-k]*gram[l][k]
+                                        for l in range(i+1) for k in range(j+1))
+                    check(reconstructed == moment[i+j], 'mixed generating function')
+            c1 = coeff_exp_derivatives(moment)
+            c2 = coeff_exp_derivatives(tilt)
+            check(c1[2] == c2[2]+1 and c1[3:] == c2[3:], 'log factorization')
+            check(c1[4] != 0, 'genuine perturbation')
+            for l in range(3, 2*N+1):
+                M2 = prod(min(j, m) for j in range(1, l+1))
+                # 10^(-44m) is smaller than exp(-100m).
+                check(c1[l]**2*M2 < (Q(factorial(l), 10**(44*m)))**2, 'cumulant')
+            # Tensoring with an independent Gaussian leaves rank-one higher
+            # cumulants. Orthogonal mixing by a 3-4-5 rotation preserves the norm.
+            v = (Q(3, 5), Q(4, 5))
+            check(dot(v, v)**12*c1[12]**2 == c1[12]**2, 'split scaling')
+
+
+    def weights_and_products():
+        for m in [1, 2, 3, 9, 40, 120]:
+            M2 = [1]
+            for j in range(1, 141):
+                M2.append(M2[-1]*min(j, m))
+            for j in range(141):
+                check(log(m)*j-log(M2[j]) <= m+1e-10, 'saturation')
+                for h in range(j+1):
+                    check(M2[j] <= M2[j-h]*m**h, 'index ratio')
+                    check(M2[j] <= M2[j-h]*M2[h]*exp(m), 'binomial convolution')
+                    check(comb(j+2, h+1) <= (j+2)*comb(j, h), 'source')
+                    if h < j:
+                        check(comb(j-1, h)*factorial(h)*factorial(j-h) <= factorial(j),
+                              'insertion')
+            check(log(8*m)+2*m-150*m <= -140*m, 'Appell induction')
+            check(-139*m+m < -100*m, 'log products')
+        for m, n in [(3, 1), (7, 18), (60, 121)]:
+            for k in range(n+1):
+                for b in range(k+1):
+                    left = sum(comb(m+2, i+1)*comb(k, b-i)
+                               for i in range(min(m, b)+1) if 0 <= b-i <= k)
+                    check(left <= comb(m+k+2, b+1), 'Vandermonde')
+        # The uncapped sqrt-factorial weights cannot absorb this coefficient.
+        check(log(comb(3000, 1500))/2 > 600, 'binomial growth')
+
+
+    def schedules():
+        for L in [1.e18, 1.e23, 1.e28]:
+            for alpha, c, C in [(.4, 3., .15), (.8, .1, .4), (1., .04, 1.2)]:
+                N = ceil(L)
+                m = max(1, floor(min(N, c*L**alpha/201)))
+                if m < 2*log(N):
+                    continue
+                A = 14+C
+                ds = A+C+10
+                mass = 40*ds
+                beta = min(1, C, c if alpha == 1 else 1)/1000
+                R = 100001*mass/beta
+                theta = beta/(100*mass)
+                check(m*200 <= c*L**alpha and log(N+1)-59.5*m < -3, 'm0')
+                logK0 = R+5*ds+20
+                logH = log(2)-logK0+.5*log(m/N)
+                close(.5*log(N/m), .5*((1-alpha)*log(L)+log(201/c)), .0002)
+                steps = ceil(log(mass*L/R)/log1p(theta))
+                for j in (0, 1, steps//2, steps-1, steps):
+                    W = R*exp(j*log1p(theta))
+                    n = ceil(mass*L/W)
+                    logT = logH-(W-R)
+                    check(n <= N and n*W >= mass*L*(1-1e-13), 'n')
+                    check(logT+W/2 < -log(16), 'weighted contraction')
+                    check(logT+5*ds+10+.5*log(N/m) <= -W, 'geometric decay')
+                    check(log(n)+.5*(L+log(m)+m)-W*n <= -10*ds*L, 'RMS')
+                    check(200*n*log(4*exp(1)) <= beta*L/10, 'interpolation')
+                    check((6*n-1)*W/2 >= (6*ds+beta)*L, 'recurrence tail')
+                    if j != steps:
+                        check(n*(log(4*exp(1))+theta*W) < .2*beta*L, 'regrowth')
+                    if alpha == 1:
+                        check(min(14*beta, 6*beta, c) > 5*beta, 'finite difference')
+                check(40*beta < C and 2*beta*(2+ceil(ds/beta)) > ds, 'marks')
+        for n in (8, 20, 42, 100):
+            for m in (1, n//2, n):
+                M = [sqrt(prod(min(i, m) for i in range(1, j+1))) for j in range(n+1)]
+                check(sum(exp(-60*m)*(sqrt(m)/2)**j/M[j] for j in range(n+1)) <= 1,
+                      'weighted coefficients')
+
+
+
+    def linear_recurrence():
+        # A dense, non-diagonal rational covariance in local units. Compare
+        # the single-product solver with full triangular convolution.
+        a = ((Q(4), Q(1)), (Q(1), Q(6)))
+        d0 = inv(a)
+        T = Q(1, 16)
+        for n in [8, 24, 56]:
+            b = [(Q(j%4-2, 2**j), Q((-1)**j, 3**j)) if j < n//3 else (Q(0), Q(0))
+                 for j in range(n)]
+            coeff = [d0]
+            for k in range(n):
+                coeff.append(tuple(scale(2*T, row) for row in mm(d0, coeff[-1])))
+            truth = [b[0]]
+            for j in range(1, n):
+                s = b[j]
+                for i in range(j):
+                    s = add(s, scale(-T/j, matvec(coeff[j-1-i], truth[i])))
+                truth.append(s)
+            for err in [Q(0), Q(1, 10**10)]:
+                u = [b[0]]
+                for j in range(1, n):
+                    v = add(scale(2*j-3, u[-1]), scale(-2*(j-1), b[j-1]))
+                    # Adversarial, memory-dependent error of allowable relative size.
+                    z = add(matvec(d0, v), (err*norm1(v)*(-1)**j, Q(0)))
+                    u.append(add(b[j], scale(T/j, z)))
+                diff = sum(norm1(add(x, scale(-1, y))) for x, y in zip(u, truth))
+                check((diff > 0) == bool(err) and diff <= 10*T*err*sum(map(norm1, b)),
+                      'one-product recurrence')
+            # Multiplication by an affine inverse must not be silently used for
+            # an arbitrary analytic matrix.
+            wrong = add(truth[2], scale(T/2, matvec(((Q(0), Q(1)), (Q(1), Q(0))), b[0])))
+            check(wrong != truth[2], 'generic Jacobian counterexample')
+
+
+    def gauss(n):
+        # Legendre roots by Decimal Newton steps, independently checked by moments.
+        grid = []
+        for j in range(1, n+1):
+            x = D(str(cos(pi*(j-.25)/(n+.5))))
+            for _ in range(11):
+                a, b = D(1), x
+                for k in range(2, n+1):
+                    a, b = b, ((2*k-1)*x*b-(k-1)*a)/k
+                derivative = n*(x*b-a)/(x*x-1)
+                x -= b/derivative
+            grid.append(((x+1)/2, 1/((1-x*x)*derivative**2)))
+        for k in range(2*n):
+            check(abs(sum(w*x**k for x, w in grid)-D(1)/(k+1)) < D('1e-55'),
+                  'quadrature', k)
+        return [x for x, w in grid]
+
+
+    def trig(x):
+        # Arguments in the panel test are small.
+        check(abs(x) < 4, 'local trigonometric range')
+        a, b = x, D(1)
+        s, c = x, b
+        for j in range(1, 48):
+            b *= -x*x/((2*j-1)*(2*j))
+            a *= -x*x/((2*j)*(2*j+1))
+            s += a
+            c += b
+        return s, c
+
+
+    def numerical_sampler():
+        # A full reduced panel for 1+delta*sin(omega*x) against N(0,1).
+        # The algorithm receives only the scalar probe replies. The map from
+        # the CDF and an independent integration are used solely for tests.
+        with localcontext() as ctx:
+            ctx.prec = 86
+            s = D('1.7')
+            H = D('.18')
+            omega = D('2.1')
+            radius = D('.02')
+            alpha = D('1e-11')
+            k0 = 13
+            stages = [(H/10000, 2), (H/100, 4), (H/10, 6), (H, 9), (H, 9), (H, 9)]
+            grids = {n: gauss(2*n+1) for n in sorted(set(n for _, n in stages))}
+
+            def run(x, delta, eps, seed):
+                calls, marks = 0, 0
+                rng = random.Random(seed)
+                def probe(v, p, ref=None):
+                    nonlocal calls, marks
+                    z = D(str(rng.gauss(0, 1)))
+                    val = 0
+                    for i in range(1, k0+1):
+                        r = radius*i/k0
+                        y = p+r*z
+                        tau = v+r*r/2
+                        V = 1+2*tau
+                        F = -y/V
+                        if delta:
+                            sn, cs = trig(omega*y/V)
+                            amp = delta*(-omega*omega*tau/V).exp()
+                            F += amp*omega/V*cs/(1+amp*sn)
+                        # One fixed Borel field. Every actual error is bounded
+                        # pointwise in the normalized norm.
+                        F += (eps if int(y*100003) % 2 else -eps)/(2*tau).sqrt()
+                        val += (-1)**(i-1)*comb(k0, i)*F
+                        calls += 1
+                        if ref is not None:
+                            shift = (p-ref)/r
+                            marks += int(z*shift+shift*shift/2 > 1)
+                    return val
+                old, polynomial = stages[0][0], [x]
+                for stage, (T, n) in enumerate(stages):
+                    poly = [u*(T/old)**i for i, u in enumerate(polynomial)]
+                    old = T
+                    data = []
+                    for t in grids[n]:
+                        v = s-T*t
+                        ref = x*((1+2*v)/(1+2*s)).sqrt() if not delta else None
+                        data.append(probe(v, ev(poly, t), ref))
+                    b = [x]+[T*c/(i+1) for i, c in enumerate(interp(grids[n], data))]
+                    for i, c in enumerate(poly):
+                        b[i] -= c
+                    b += [D(0)]*(8*n-len(b))
+                    u = [b[0]]
+                    for j in range(1, 8*n):
+                        arg = (2*j-3)*u[-1]-2*(j-1)*b[j-1]
+                        sign = int(arg > 0)-int(arg < 0)
+                        dhat = -abs(arg)*(probe(s, x+alpha*sign, x)-probe(s, x, x))/alpha
+                        u.append(b[j]+T*dhat/j)
+                    for i, c in enumerate(poly):
+                        u[i] += c
+                    if stage+1 == len(stages):
+                        polynomial = u
+                    else:
+                        xs = [D(i)/n for i in range(n+1)]
+                        polynomial = interp(xs, [ev(u, t) for t in xs])
+                check(calls == k0*sum(2*n+1+2*(8*n-1) for T, n in stages), 'query cap')
+                check(marks == 0, 'likelihood at checked centers', marks)
+                return sum(polynomial)
+            def cdf(v, y, delta):
+                sd = sqrt(1+2*v)
+                # Simpson integration of the independent marginal density
+                # obtained by conditional Gaussian convolution.
+                h = (y/sd+11)/5000
+                amp = delta*exp(-float(omega)**2*v/(sd*sd))
+                def at(i):
+                    z = -11+i*h
+                    return exp(-z*z/2)*(1+amp*sin(float(omega)*z/sd))/sqrt(2*pi)
+                return h/3*fsum(at(i)*(1 if i in (0, 5000) else 2 if i % 2 == 0 else 4)
+                               for i in range(5001))
+            for x in (D('-1.1'), D('0'), D('1.4')):
+                y0 = run(x, D(0), D('1e-43'), SEED)
+                exact = x*((1+2*(s-H))/(1+2*s)).sqrt()
+                check(abs(y0-exact) < D('2e-15'), 'Gaussian endpoint', y0-exact)
+                if x:
+                    close(float((y0/x)**2*(1+2*s)+H), float(1+2*s-H), 1e-13)
+                delta = D('.015')
+                y = run(x, delta, D(0), SEED+1)
+                ybad = run(x, delta, D('1e-39'), SEED+1)
+                check(0 < abs(y-ybad) < D('1e-21'), 'discontinuous field')
+                check(abs(y-exact) > D('1e-6'), 'nontrivial signal')
+                for value in (y, ybad):
+                    close(cdf(float(s-H), float(value), float(delta)),
+                          cdf(float(s), float(x), float(delta)), 2e-12)
+
+
+    def initial_curvature():
+        # Direct posterior eigenvalue calculation and the failing mixture example.
+        for r in (Q(1, 10000), Q(1, 5), Q(2, 5)):
+            for t in (Q(1, 900), Q(1, 3), Q(1), Q(200)):
+                for s in [Q(1), Q(14), Q(10000)]:
+                    for h in (-r, r):
+                        postvar = 1/((1+h)/s+1/(2*t))
+                        score_h = -1/(2*t)+postvar/(4*t*t)
+                        check(score_h == -1/(s/(1+h)+2*t), 'posterior Hessian')
+                        check(t*abs(score_h+1/(s+2*t)) <= r, 'resolvent distance')
+        def h(x):
+            z = 1/(1+exp((.5-x)/3))
+            return -1/3+z*(1-z)/9
+        close(h(.5)-h(180), 1/36)
+        check(max(abs(h(x)-(h(.5)+h(180))/2) for x in (.5, 180)) > .0138,
+              'uniform obstruction')
+        # A small change in curvature need not be a small TV perturbation of a
+        # reference Gaussian in a product. Hellinger affinity tensorizes.
+        for d in [10**6, 10**10]:
+            delta = d**(-.1)
+            affinity = sqrt(2*sqrt(1+delta)/(2+delta))
+            check(d*log(affinity) < -100, 'product affinity')
+
+
+
+    def online_upper():
+        # Exact rational implementation of the online interpolation algorithm
+        # on a small noncommuting input. Use radii of powers of two.
+        for n in (4, 8):
+            T = Q(1, 16)
+            b = [(Q((-1)**i, 3), Q(2-i, 12)) for i in range(n)]
+            A = [((Q(1), Q(2)), (Q(2), Q(-1))),
+                 ((Q(0), Q(-1)), (Q(-1), Q(2)))]
+            check(mm(A[0], A[1]) != mm(A[1], A[0]), 'noncommuting')
+            def apply(j, x):
+                return scale(Q(1, 16*4**j), matvec(A[j % 2], x))
+            m = 3*n+3
+            work = [(Q(0), Q(0))]*n
+            order, sizes = [], []
+            noise = Q(1, 2**(35*n))
+            def solve(l, r):
+                if r-l == 1:
+                    check(len(order) == l, 'deadline')
+                    order.append(l)
+                    work[l] = add(work[l], b[l])
+                    return
+                k = r-l
+                mid = (r+l)//2
+                solve(l, mid)
+                sizes.append(k)
+                # Equivalent to the normalized product with errors scaled
+                # back by the norm. No future inputs are accessed.
+                left = work[l:mid]
+                N = sum(map(norm1, left))
+                rad = Q(1, 2**(12*n//k))
+                ts = [rad*i/(3*k) for i in range(3*k+1)]
+                ys = []
+                for i, t in enumerate(ts):
+                    x = tuple(ev(col, t) for col in zip(*left))
+                    check(norm1(x) <= N, 'unit direction')
+                    v = (Q(0), Q(0))
+                    for j in reversed(range(m)):
+                        v = add(apply(j, x), scale(t, v))
+                    ys.append(add(v, (N*noise*(-1)**i, Q(0))))
+                co = list(zip(*(interp(ts, list(y)) for y in zip(*ys))))
+                for j in range(mid, r):
+                    work[j] = add(work[j], scale(T/j, co[j-1-l]))
+                solve(mid, r)
+            solve(0, n)
+            exact = []
+            for j in range(n):
+                z = b[j]
+                for i in range(j):
+                    z = add(z, scale(T/j, apply(j-1-i, exact[i])))
+                exact.append(z)
+            err = sum(norm1(add(x, scale(-1, y))) for x, y in zip(work, exact))
+            check(0 < err < Q(1, 2**(6*n)), 'online error')
+            check(sum(3*k+1 for k in sizes) == 3*n*(n.bit_length()-1)+n-1,
+                  'online count')
+        for n in (17, 400, 999):
+            for k in (2, n//2, n):
+                loss = 3*k*log(4*exp(1))+8*n*(k-1)/k
+                check(loss <= 16*n and loss-24*n <= -8*n, 'interpolation loss')
+
+
+    def dyadic_adversary():
+        # An actual repeated root, two separate roots and a very small point.
+        n, k = 128, 8
+        i = 15
+        j = i+k-1
+        roots = [Q(1, 2), Q(1, 2), Q(1, 4), Q(3, 4)]
+        check(sum(log(3/float(t)) for t in roots) < n/4, 'sparse case')
+        poly = [0]*(k-2)+[Q(1)]
+        for t in roots:
+            poly = polyprod(poly, [1, -1/t])
+        check(all(ev(poly, t) == 0 for t in roots), 'root')
+        check(all(ev(poly, t) == 0 for t in roots+[Q(0)]), 'endpoint')
+        check(sum(abs(x)*2**h for h, x in enumerate(poly)) < exp(n), 'array norm')
+        t = Q(1, 2**4000)
+        check(abs(ev(poly, t)) <= t**(k-2) and 4000*log(2)*(k-2) > 100*n,
+              'small time')
+        # Both components of an earlier symmetric query are projected out.
+        w = (Q(3, 5), Q(4, 5), Q(0))
+        z = (Q(0), Q(4, 5), Q(-3, 5))
+        basis1 = (Q(4, 5), Q(-3, 5), Q(0))
+        basis2 = (Q(0), Q(3, 5), Q(4, 5))
+        g = tuple(scale(x, w) for x in z)
+        gt = tuple(zip(*g))
+        check(not any(matvec(g, basis1)) and not any(matvec(gt, basis2)),
+              'two projections')
+        check(any(matvec(g, w)) and any(matvec(gt, z)), 'one-sided failure')
+        starts = [basis1]*i+[w]+[w]*(k-1)
+        change = sum((poly[j-1-l] if j-1-l < len(poly) else 0) *
+                     dot(z, matvec(g, u)) for l, u in enumerate(starts[:j]))
+        check(change == 1, 'unique lag')
+        # Weighted charging. Include zero, boundaries and neighboring times.
+        for n in [32, 61, 255, 2048, 2**30]:
+            ks = [2**i for i in range(2, n.bit_length())]
+            for s in [0, 1, .5, 1e15, float('inf')]+[
+                    100*n/(k-2)*m for k in ks for m in (1, 1.000001, .999999)]:
+                total = sum(k/n*(s+log(3)) for k in ks if s <= 100*n/(k-2))
+                check(total < 850, 'charge', total)
+            N = 2**(n.bit_length()-1)
+            check(sum(N//k*k for k in ks) == N*len(ks), 'cover')
+
+
+    def posterior_variance():
+        # Exact small Gaussian information update, with later rows and the
+        # tested direction chosen as functions of the previous observations.
+        a = eye(4)
+        p = eye(4)
+        mean = (Q(0),)*4
+        v = Q(1, 49)
+        truth = (Q(1, 2), Q(-2, 5), Q(1, 17), Q(0))
+        for i in range(6):
+            r = (Q(1), mean[1]/(1+abs(mean[1])), Q(i, 9), Q(-1, i+1))
+            y = dot(truth, r)+Q((-1)**i, 25)
+            u = matvec(a, r)
+            k = scale(1/(v+dot(u, r)), u)
+            mean = add(mean, scale(y-dot(r, mean), k))
+            a = tuple(add(row, scale(-h, u)) for row, h in zip(a, k))
+            p = tuple(add(row, scale(h/v, r)) for row, h in zip(p, r))
+            check(inv(p) == a, 'Gaussian information update')
+            d = (Q(0), mean[0], Q(-2, 3), Q(1))
+            f = (mean[2], Q(0), Q(1), Q(-1))
+            check(dot(f, matvec(a, f))*dot(d, matvec(p, d)) >= dot(f, d)**2,
+                  'posterior variance')
+        for n in (200, 1000, 25000):
+            check(2*log(n)+(64-4-200)*n < -n, 'small signals')
+            check(log(n)-3*(1.9*n+log(16))+log(2) < -5*n, 'cubic remainder')
+            check(log(n)+log(4*sqrt(2)*32*n)-n < -100, 'small ball sum')
+            check(n**2 < n**5//2 and 2*n*(n*n+n)/(n**5//2) < .001,
+                  'fresh directions')
+
+
+
+    def cosine_flow():
+        def F(x, h):
+            return -h*sin(x)/(1+h*cos(x))
+        def solve(l, theta, a, zeta, r, steps=160):
+            def rhs(t, u):
+                return zeta*F(t*u+theta, a*exp((t*t-1)*zeta/2))
+            dt = r/steps
+            u = l
+            for j in range(steps):
+                t = dt*j
+                d1 = rhs(t, u)
+                d2 = rhs(t+dt/2, u+dt*d1/2)
+                d3 = rhs(t+dt/2, u+dt*d2/2)
+                d4 = rhs(t+dt, u+dt*d3)
+                u += dt*(d1+2*d2+2*d3+d4)/6
+            return u, -u+r*rhs(r, u)
+
+        def simpson(f, a, b, n=1600):
+            h = (b-a)/n
+            return h/3*fsum(f(a+h*i)*(1 if i in (0, n) else 2 if i % 2 == 0 else 4)
+                             for i in range(n+1))
+
+        for l, theta, a, zeta in [(1.2, -.7, .1, 2.), (-.8, 1.2, .35, 1.3),
+                                  (0., 2.3, .07, .7)]:
+            omega = sqrt(zeta)
+            norm = 1+a*exp(-zeta/2)*cos(theta)
+            def density(x, r):
+                return (exp(-x*x/2)/sqrt(2*pi)*
+                        (1+a*exp((r*r-1)*zeta/2)*cos(omega*r*x+theta))/norm)
+            mu = omega*F(theta, a*exp(-zeta/2))
+            close(simpson(lambda y: y*density(y, 1), -11, 11), mu, 1e-9)
+            for r in (.14, .81, 1.):
+                u, v = solve(l, theta, a, zeta, r)
+                y = u/omega
+                close(simpson(lambda x: density(x, r), -11, y),
+                      simpson(lambda x: density(x, 0), -11, l/omega), 1e-9)
+                dt = .00001
+                score = (log(density(y+dt, r))-log(density(y-dt, r)))/(2*dt)
+                close(v/omega, score, 2e-9)
+                centered = y-r*mu
+                residual = sqrt(1-r*r)*(score+centered)
+                close(residual, omega*r*sqrt(1-r*r)*(
+                    F(r*(omega*centered+r*omega*mu)+theta, a*exp((r*r-1)*zeta/2))
+                    - F(theta, a*exp(-zeta/2))), 2e-9)
+                up, vp = solve(l, theta, a, dt, r)
+                um, vm = solve(l, theta, a, -dt, r)
+                val = simpson(lambda x: F(x*l+theta, a), 0, r)
+                close((up-um)/(2*dt), val, 2e-8)
+                close((vp-vm)/(2*dt), -val+r*F(r*l+theta, a), 2e-8)
+
+
+    def phase_aliases():
+        for a in (.1, .35, .81):
+            b = a/(1+sqrt(1-a*a))
+            for k in (1, 3, 6):
+                for M in (15, 31, 75):
+                    for x in (-.9, 0, 2.2):
+                        coeff = 0j
+                        for j in range(M):
+                            theta = 2*pi*j/M
+                            f = -a*sin(x+theta)/(1+a*cos(x+theta))
+                            coeff += f*cmath.exp(-1j*k*theta)/M
+                        main = 1j*(-1)**(k+1)*b**k*cmath.exp(1j*k*x)
+                        check(abs(coeff-main) <= 2*b**(M-k)/(1-b**M)+2e-14, 'aliasing')
+        for K in (3, 15, 100):
+            for L in (1.e12, 1.e22):
+                m = ceil(.01*L)
+                for lam in (1., L**.4, L**.6):
+                    k = floor(.0001*L/lam)
+                    if k == 0:
+                        continue
+                    lr = log(lam)-1000*(K+3)
+                    check(m*log(6*exp(1))-lr-.14*L < -.1*L, 'measured derivative')
+                    check(K*L+(m+1)*(log(2)-1000*(K+3))+m*log(6*exp(1))-lr < -.1*L,
+                          'tail derivative')
+                    check(-k*(20*lam+log(2)) >= -.0021*L, 'harmonic size')
+                    check(-20*lam*(2*(K+3)*L-k)+K*L < -L, 'alias budget')
+                    check(log(16*lam)-20*lam+lam < -log(4), 'monotonicity')
+                check(K-100*(K+3)*.02 < -.09, 'real derivative')
+        for p in (2, 4, 9):
+            xs = [Q(i, 10000) for i in range(p+1)]
+            weights = [interp(xs, [Q(j == i) for j in range(p+1)])[1] for i in range(p+1)]
+            for a in range(p+1):
+                check(dot(weights, [x**a for x in xs]) == int(a == 1),
+                      'derivative of a frequency')
+
+
+    def fourier_witness():
+        # Orthogonal projection in finite Fourier space with repeated roots.
+        def ip(x, y):
+            return sum(a.conjugate()*b for a, b in zip(x, y))
+        def insert(x, base):
+            for _ in range(2):
+                for v in base:
+                    x = add(x, scale(-ip(v, x), v))
+            r = sqrt(abs(ip(x, x)))
+            if r < 1e-10:
+                return False
+            base.append(scale(1/r, x))
+            return True
+        for N in (16, 24):
+            nodes = [.41, .5, .5, .613]
+            base = []
+            ids = range(N+1)
+            for t in nodes:
+                insert(tuple(cmath.exp(-2j*pi*t*i) for i in ids), base)
+            rank = len(base)
+            check(rank == 3, 'duplicates')
+            for i in ids:
+                insert(tuple(complex(i == j) for j in ids), base)
+            check(len(base) == N+1, 'basis size')
+            gamma = .24
+            def mass(v):
+                def kernel(d):
+                    return 2*gamma if d == 0 else (-1)**d*sin(2*pi*d*gamma)/(pi*d)
+                return sum((v[i].conjugate()*v[j]).real*kernel(i-j) for i in ids for j in ids)
+            close(sum(map(mass, base)), 2*gamma*(N+1))
+            P = max(base[rank:], key=mass)
+            check(mass(P) >= gamma, 'localized mass')
+            for t in nodes:
+                check(abs(ev(P, cmath.exp(2j*pi*t))) < 1e-10, 'annihilation')
+            coeff = polyprod(P, [v.conjugate() for v in reversed(P)])
+            m = 6
+            for _ in range(m):
+                coeff = polyprod(coeff, [-.25, .5, -.25])
+            check(norm1(coeff) < N+1.00001, 'spectral l1')
+            def psi(s):
+                return sin(pi*s)**(2*m)*abs(ev(P, cmath.exp(2j*pi*s)))**2
+            def H(s):
+                return sum(c*(s if i == 0 else (cmath.exp(2j*pi*i*s)-1)/(2j*pi*i))
+                           for i, c in enumerate(coeff, -N-m)).real
+            check(H(1) >= mass(P)*cos(pi*gamma)**(2*m)-1e-10, 'lower integral')
+            for t in [0., .09, .4, .65, 1.]+nodes:
+                val = sum(c*cmath.exp(2j*pi*i*t) for i, c in enumerate(coeff, -N-m))
+                close(val, psi(t))
+                dt = 1.e-6
+                close(((t+dt)*H(t+dt)-(t-dt)*H(t-dt))/(2*dt), H(t)+t*psi(t), 2e-8)
+                if t in nodes:
+                    close(t*(H(t)+t*psi(t))-t*H(t), 0.)
+
+
+    def bandlimited_records():
+        def X(x):
+            return 1+sin(x)**2/x if x else 1
+        def cheb(b, x):
+            a, y = 1, x
+            for _ in range(b):
+                a, y = y, 2*y*x-a
+            return a
+        for x in [-30., -1., -.5, -.0001, 0., .001, .1, 1.]:
+            if x <= 0:
+                check(0 <= X(x) <= 1, 'one-sided control')
+            # Integrating the representing measure independently.
+            n = 6000
+            integral = 1+fsum(sin(2*(i+.5)*x/n) for i in range(n))/n
+            close(X(x), integral, 3e-7)
+        for b in (100, 133, 180):
+            x = 64/b**2
+            check(X(x) >= 1+8/b**2 and cheb(b, X(x)) >= 3, 'growth')
+            for j in range(20):
+                v = j*x/20
+                check(0 < (X(v+1e-8)-X(v))/1e-8 < 1.00001, 'slope')
+            roots = [2.1, 2.6, 2.6]
+            k = 16*len(roots)
+            def P(y):
+                return y**(2*k)*prod(((y-u)/(1+u))**2 for u in roots)
+            check(all(P(y) == 0 for y in roots), 'repeated roots')
+            # Direct integration on x with 2 <= Y <= 3, testing the Jacobian
+            # lower bound even when there are repeated zeros.
+            n = 25000
+            values = [cheb(b, X(x*(i+.5)/n)) for i in range(n)]
+            integral = x/n*fsum(P(y) for y in values if 2 <= y <= 3)
+            check(integral >= exp(.8*k)/(3*b*b), 'endpoint integral')
+        for L in (1.e12, 1.e20):
+            for lam in (2, log(L), L**.25):
+                k = ceil(12*(log(L)+lam))
+                b = floor(.001*L/(4*k))
+                check(2*b*(k+k//16) <= .001*L and .001*log(5) < .03, 'degree budget')
+                if b >= 100:
+                    check(.8*k-log(6)-.5*log(L)-2*log(b) > log(3)+lam, 'cost')
+        for gamma in (.05, .5, .95):
+            close(3.5-1.5*gamma, 1+2+(1-gamma)*.5-gamma)
+
+    def extra_start_damping():
+        for chi in (-1., -.81, -.2, 0., .36, 1.):
+            for l, omega, r, k in ((.35, 2.1, .65, 3), (-.7, .7, .8, 1),
+                                    (-.25, 1.8, .52, 8)):
+                n = 2000
+                h = 22/n
+                def integrand(i):
+                    x = (i+.5)*h-11
+                    v = chi*l/omega + sqrt(1-chi*chi)*x
+                    return h*exp(-x*x/2)/sqrt(2*pi)*cmath.exp(1j*k*omega*r*v)
+                actual = sum(map(integrand, range(n)))
+                theory = cmath.exp(1j*k*r*chi*l-.5*(k*omega*r)**2*(1-chi*chi))
+                close(actual, theory, 1e-11)
+                if chi == 0 and k == 8:
+                    check(abs(actual) < 1e-10, 'loss of a harmonic')
+        for alpha in (.1, .5, .9):
+            for L in (1.e10, 1.e20, 1.e30):
+                lam = L**alpha
+                k = L/lam
+                close(k*k*lam/L, L**(1-alpha), 1e-12)
+
+
+    def residual_jets():
+        # Parabolic jet operations as in jet_equations. The test
+        # below independently forms both cross terms against a moving Gaussian.
+        from itertools import product
+        from functools import lru_cache
+        # Independent exact jets from a two-dimensional formal heat solution.
+        # Store derivatives (not Taylor coefficients) on a parabolic truncation.
+        size = 10
+        gen = random.Random(SEED+1)
+        indices = [(a, b, c) for a in range(size//2+1)
+                   for b in range(size+1-2*a) for c in range(size+1-2*a-b)]
+        indices.sort(key=lambda k: (sum(k), k))
+        zero = (0, 0, 0)
+        weights = {k: 2*k[0]+k[1]+k[2] for k in indices}
+        pairs = {}
+        for k in indices:
+            pairs[k] = [(r, tuple(u-v for u, v in zip(k, r)),
+                         prod(comb(u, v) for u, v in zip(k, r)))
+                        for r in product(*(range(y+1) for y in k))]
+        init = {(j, k): gen.randrange(-3, 4) for j in range(size+1)
+                for k in range(size+1-j)}
+        init[0, 0] = 1
+        den = {(a, b, c): sum(comb(a, j)*init[b+2*j, c+2*(a-j)]
+                              for j in range(a+1)) for a, b, c in indices}
+        inv = {zero: 1}
+        for k in indices[1:]:
+            inv[k] = -sum(v*den[r]*inv[t] for r, t, v in pairs[k] if r != zero)
+
+        def d(u, i):
+            return {k: u.get(tuple(y+int(a == i) for a, y in enumerate(k)), 0)
+                    for k in indices}
+
+        def add(*us):
+            return {k: sum(u[k] for u in us) for k in indices}
+
+        def scale(c, u):
+            return {k: c*x for k, x in u.items()}
+
+        def times(u, v):
+            return {k: sum(c*u[r]*v[t] for r, t, c in pairs[k]) for k in indices}
+
+        axes = (1, 2)
+        f = {i: times(d(den, i), inv) for i in axes}
+
+        def D(u):
+            return add(d(u, 0), *(times(scale(-1, f[i]), d(u, i)) for i in axes))
+
+        @lru_cache(None)
+        def T(idx):
+            if len(idx) == 1:
+                return f[idx[0]]
+            return d(T(idx[:-1]), idx[-1])
+
+        def div(vec):
+            return add(*(add(d(vec[i], i), times(f[i], vec[i])) for i in axes))
+
+        def step(vec, sign):
+            return {i: add(D(vec[i]), *(scale(sign, times(T((i,j)), vec[j]))
+                                        for j in axes)) for i in axes}
+
+        def same(u, v, bound):
+            for t in indices:
+                if weights[t] <= bound:
+                    check(u[t] == v[t], "heat jet", bound, t, u[t], v[t])
+
+        h, dh = [[T((i,j))[zero] for j in axes] for i in axes], [
+            [D(T((i,j)))[zero] for j in axes] for i in axes]
+        check(mm(h, dh) != mm(dh, h), "noncommuting example")
+        g = ((-1, 0), (0, -2))
+        check(mm(g, h) != mm(h, g), 'moving Gaussian fails to commute')
+        @lru_cache(None)
+        def reference(idx):
+            if len(idx) != 2 or idx[0] != idx[1]:
+                return {k:0 for k in indices}
+            x = g[idx[0]-1][idx[0]-1]
+            return {k: (factorial(k[0])*2**k[0]*x**(k[0]+1)
+                        if k[1:] == (0, 0) else 0) for k in indices}
+
+        def residual(idx):
+            return add(T(idx), scale(-1, reference(idx)))
+
+        for idx in [(1, 1), (1, 2), (2, 2), (1, 1, 2), (1, 2, 1, 2)]:
+            m = len(idx)
+            z = residual(idx)
+            v = scale(0, z)
+            for mask in range(1, 2**m-1):
+                a = tuple(x for j,x in enumerate(idx) if mask & (1 << j))
+                b = tuple(x for j,x in enumerate(idx) if not mask & (1 << j))
+                for j in axes:
+                    left, right = a+(j,), b+(j,)
+                    v = add(v, times(residual(left), residual(right)),
+                            times(residual(left), reference(right)),
+                            times(reference(left), residual(right)))
+            plus = minus = {i: T((i,)+idx) for i in axes}
+            for k in range(1, (size-m)//2):
+                z = D(z)
+                same(z, add(div(plus), v), size-m-2*k)
+                v = D(v)
+                plus, minus = step(plus, 1), step(minus, -1)
+                grad = {i: d(z, i) for i in axes}
+                for i in axes:
+                    same(minus[i], grad[i], size-m-2*k-1)
+                lhs = add(D(z), scale(-1, div(grad)))
+                rhs = add(div(plus), scale(-1, div(minus)), v)
+                same(lhs, rhs, size-m-2*k-2)
+
+    tests = (cache_and_masks, lower_parameters, resolvent_covariance, appell_cumulants,
+             weights_and_products, residual_jets, schedules, linear_recurrence, numerical_sampler,
+             initial_curvature, online_upper, dyadic_adversary, posterior_variance,
+             cosine_flow, phase_aliases, fourier_witness, bandlimited_records,
+             extra_start_damping)
+    for test in tests:
+        before = _checked
+        test()
+        if _checked <= before:
+            raise AssertionError(("empty test", test.__name__))
+        print("ok  %s (%d conditions)" % (test.__name__, _checked-before))
+    return len(tests)
+
+
+
+def main():
+    before = _checked
+    total = 0
+    for name, run, expected in (("Core", core_checks, 62),
+                                ("Polynomial correction", correction_checks_suite, 20),
+                                ("Precision and curvature", curvature_checks_suite, 18)):
+        print("\n"+name, flush=True)
+        groups = run()
+        if groups != expected:
+            raise AssertionError((name, groups, expected))
+        total += groups
+    print("PASS: %d groups, %d conditions. Finite checks only." % (total, _checked-before))
 
 
 if __name__ == "__main__":
