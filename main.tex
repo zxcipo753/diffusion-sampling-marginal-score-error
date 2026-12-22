@@ -5638,38 +5638,12 @@ induction, complex continuation, all-level guarantees and minimax
 bounds rely on the analytic proofs.
 
 \paragraph{Formal verification in Lean~4.}
-The companion Lean~4 archive (\texttt{DiffusionSamplingLean}, Lean~4.35.0
-and Mathlib; 13~source modules, 7{,}877~lines, 164~audited headline
-declarations, 22~native \texttt{rfl} specification-gate locks, zero
-\texttt{sorry}, zero custom axioms, zero \texttt{native\_decide},
-depending strictly on the standard axioms \texttt{propext},
-\texttt{Classical.choice} and \texttt{Quot.sound}) passes all four
-independent checkers: clean \texttt{lake --wfail build} (zero warnings),
-\texttt{leanchecker}, \texttt{leanchecker-paranoid} and Rust
-\texttt{nanoda\_bin} (52{,}243~exported declarations checked with zero
-errors). It machine-verifies the algebraic, combinatorial, analytic and
-finite-probability engines underlying all main theorems: the
-common-denominator resolvent transcript, complex-root discrete Newman
-reflection and deleted-grid contradiction below
-$q\le\frac{1}{2000}\log\kappa\log d$, $7/9$~panel ratios and dyadic
-floors; the four-probe affine cancellation, exact two-orbit rotation,
-$C^5$~beta cutoff, positive filter series, Bernstein moments and five-fold
-integration-by-parts cosine decay; the Hahn--Banach $\ell_1$~quadrature
-weights, backward-mesh ratio $\le 4$, binomial stencil, Chebyshev
-extrapolation $\le\cosh 2$, measure-theoretic first-mark disjoint
-decomposition, finite Pinsker inequality, single-probe shift domination
-and graded tensor-grammar well-formedness/price bounds; the sharp
-$(n!)^{3/2}$ factorial-weight convolutions, odd-parity commutator
-cancellation, step-size balance yielding $O(J L^{5/2}/\log L)$, shifted
-Legendre $L^2$~lower bound, complex $|\tanh(x+iy)|\le 1$ strip estimate,
-six-band overlap and discrete Gr\"onwall $\Omega(L^{7/3})$ tradeoff; and
-the Sections~\ref{sec:nocut} and~\ref{sec:hard} linear independence, adaptive-slice
-determinant, planted-book geometric sums, finite McDiarmid sensitivity
-and clipped-predictor risk transfer. Continuous-time SDE/ODE flow
-measurability, Haar deferred revelation, elliptic Sobolev regularity,
-Markov-chain KL telescoping and the Schatten/Khintchine tensor steps are
-proved analytically in the manuscript and checked numerically in
-\texttt{verify.py}.
+Lean verifies selected identities and conditional estimates used in
+Theorems~\ref{thm:regular}--\ref{thm:gaussian},
+\ref{thm:gev}--\ref{thm:sharp} and \ref{thm:traj}--\ref{thm:cutoff}, while
+the sampler constructions, adaptive statistical reductions and end-to-end
+risk and complexity theorems are analytic, and the Python program tests
+finite examples.
 \clearpage
 \pdfbookmark[1]{References}{references}
 \begin{thebibliography}{99}
