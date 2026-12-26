@@ -33,7 +33,7 @@ their limits}]{hyperref}
 \author{Qian Peng\thanks{Corresponding author.
 \href{mailto:qianpeng@student.unimelb.edu.au}{qianpeng@student.unimelb.edu.au}.}
 \and Peiwei Wu}
-\date{December 20, 2026; expanded December 22, 2026}
+\date{December 20, 2026; expanded December 27, 2026}
 \numberwithin{equation}{section}
 \newcommand{\calR}{\mathcal R}
 \newcommand{\out}{\mathrm{o}}
@@ -43,48 +43,53 @@ their limits}]{hyperref}
 \begin{document}
 \maketitle
 \begin{abstract}
-A diffusion sampler chooses its queries adaptively, while the score
-error is measured at a random point from each true noisy marginal.
-We study the total number of vector queries needed for one draw.
-Write $L=\log d$. With second moment at most $2d$ and uniformly
-Lipschitz Ornstein--Uhlenbeck scores, normalized root mean square
-error $\epsilon=d^{-C}$ permits total variation error
-$O(\epsilon\sqrt L)$ in $O(L^{5/2}\log L)$ queries, for every
-fixed $C>0$. The sampler extrapolates a short polynomial trajectory
-and corrects it by solving a linearized equation using only score
-values. For fixed total variation accuracy we prove the lower bound
-$\Omega(L^2+L^3/(\log L+\log(1/\epsilon)))$ for arbitrary randomized
-samplers and $0<\epsilon\le1$. A fixed perturbation of the oracle
-makes the influence of previous answers observable in hidden Gaussian
-coordinates. For paths whose rescaled log-density Hessians are
-uniformly within an inverse polynomial of those of an unknown
-Gaussian, the cost at inverse-polynomial precision is $\Theta(L^2)$.
-We also determine the cost of a restricted quadrature problem.
-Integrating polynomials of degree below $m$ at successive record
-endpoints from earlier values requires and admits $\Theta(m^2/\log m)$
-nodes with polynomially bounded sums of absolute weights.
+For $L=\log d$ and fixed $C>0$, we obtain one draw within
+$O(d^{-C}\sqrt L)$ in total variation using $O(L^{5/2}\log L)$
+vector score queries when the second moment is at most $2d$ and the
+Ornstein--Uhlenbeck scores are uniformly Lipschitz. At every Gaussian
+noise level the fixed measurable oracle may have root mean square
+error $\epsilon=d^{-C}$ under the true marginal, after multiplication
+by the noise standard deviation. We use a sharp $(n!)^{3/2}$ bound
+on material derivatives and solve a linearized flow equation from
+score values. At fixed accuracy any adaptive randomized sampler needs
+$\Omega(L^2+L^3/(\log L+\log(1/\epsilon)))$ queries for
+$0<\epsilon\le1$. If the log-density Hessian scaled by heat time differs from
+that of an unknown Gaussian by at most $d^{-c_0}$ in operator norm,
+the fixed-accuracy cost at $d^{-C}$ is $\Theta(L^2)$.
+Consider scalar updates from at most $d^\gamma$ independent
+Gaussian starts, where $c_0,\gamma>0$ and $2c_0+\gamma<1$.
+Bounding each normalized reply coefficient by a fixed power of $L$
+after removing the Gaussian part raises the cost to
+$\Theta(L^3/\log L)$. Any fixed positive power of $d$ suffices
+to recover $\Theta(L^2)$, whereas $d^{o(1)}$ does not.
 \end{abstract}
 
 \section{The cost of one draw}\label{sec:overview}
 
-A score estimator is tested on noisy data. A sampler evaluates it at
-points computed from previous replies. Even a short translation of
-a Gaussian produces an unbounded likelihood ratio, so finite mean
-square error in the first experiment can become infinite in the second.
-This issue persists for a Gaussian target. Its score is affine, but
-the supplied field can be an arbitrary measurable perturbation.
+How many times must a sampler evaluate a score estimate to draw
+one point from a distribution on $\R^d$? The estimate is tested
+on noisy data. The sampler queries points computed from previous
+replies. Even a short translation of a Gaussian has an unbounded
+likelihood ratio, so a finite mean square error in the first
+experiment can become infinite in the second. This issue persists
+when the true score is affine.
 
-For example, estimating a Jacobian times a chosen vector by differencing
-two replies seems to require accuracy at two prescribed points. We
-instead perturb the centers by Gaussian noise, with a compensating
-change of heat time. A short interpolation formula removes the effect
-of this noise on the true field. Normalizing the direction before each
-difference makes the error proportional to the size of the vector.
-This is what permits a recursive linear solve even when intermediate
-polynomial coefficients are large. In the converse direction, extra
-Gaussian coordinates let us measure how strongly the output depends
-on individual replies, even when the sampler uses nonlinear operations.
+For uniformly Lipschitz Ornstein--Uhlenbeck scores, Zou~\cite{zou}
+obtains $O(d^\alpha)$ rounds for every fixed $\alpha>0$, at a
+polynomial width whose degree grows as $\alpha$ decreases. We give a width-one
+algorithm with a polylogarithmic total call count. The key step
+is to estimate a Jacobian applied to an adaptive direction. We
+perturb a predicted center with Gaussian noise, adjust its heat
+time and interpolate across several noise radii. Normalizing the
+direction before differencing makes errors proportional to the
+size of the vector in the linear solve.
 
+A complementary question is how much a sampler must amplify an
+individual reply. Near Gaussian curvature, bounding the coefficients left after
+removing the Gaussian part of the field changes the optimal call count. We prove this by
+testing many weakly perturbed coordinates at once. For unrestricted
+algorithms we use extra Gaussian coordinates to measure those
+coefficients inside a hidden orthogonal frame.
 \clearpage
 \subsection{Experiment and public data}\label{sec:oracle}
 
@@ -148,17 +153,25 @@ Experiment & Necessary & Sufficient\\
 \midrule
 OU class $\mathcal U_d(B_1)$ & $\Omega(L^2)$ & $O(L^{5/2}\log L)$\\
 Gaussian curvature error $\Delta\le d^{-c_0}$ & $\Omega(L^2)$ & $O(L^2)$\\
+Same, scalar updates of Theorem~\ref{res:stable} & $\Omega(L^3/\log L)$ & $O(L^3/\log L)$\\
 Gaussian class $\mathcal G_d$ & $\Omega(L^2)$ & $O(L^2)$\\
 Dissipativity and bounded clean Hessian
  & $\Omega(\sqrt{d/L}+d\epsilon^2)$ & $\widetilde O(\sqrt d+d\epsilon^2)$\\
 Smoothed cube, $\gamma=1/d$ & $\Omega(\sqrt{dL}+dL^2\epsilon^2)$ & ---\\
-One start, bounded coefficients in \eqref{eq:elimination}
+Products of two-normal mixtures, one start
  & $\Omega(L^{7/3})$ & ---\\
 \midrule
 Stable endpoint formula \eqref{eq:representation} on one family
  & $\Omega(L^{5/2})$ & $O(L^{5/2})$\\
 \bottomrule
 \end{tabular*}
+\par\smallskip
+\begin{minipage}{\linewidth}\footnotesize
+Theorem~\ref{res:stable} allows $\lfloor d^\gamma\rfloor$ Gaussian starts,
+$2c_0+\gamma<1$, and $|B_{ji}(S)|\le L^b$ for all $S\ge1$ with fixed $b\ge0$.
+Theorem~\ref{thm:linear} bounds the coefficients in \eqref{eq:elimination}
+by a constant at the tested dyadic variances.
+\end{minipage}
 \end{table}
 \clearpage
 
@@ -219,6 +232,19 @@ attainable in
 The constants may depend on the fixed parameters. In the second
 case the minimax cost at TV $1/10$ is $\Theta(L^2)$.
 \end{result}
+
+\paragraph{The effect of a reply.}
+Consider the polynomial case of Theorem~\ref{res:near}. Allow up to $d^\gamma$
+independent Gaussian starting vectors and arbitrary adaptive scalar
+combinations of these vectors and earlier replies. Substitute a
+Gaussian score of variance $S$ plus a formal residual at each call,
+as in \eqref{eq:multirow}. If every residual coefficient in every
+normalized query and output is bounded by $L^b$ for all $S\ge1$,
+Theorem~\ref{res:stable} gives minimax cost $\Theta(L^3/\log L)$
+for fixed $b\ge0$, $\gamma>0$ and $2c_0+\gamma<1$.
+The lower bound uses centered products in a known basis. Theorem~\ref{res:budget} shows that any fixed positive power
+of $d$ suffices to restore $\Theta(L^2)$ in the same scalar model.
+No subpolynomial bound suffices.
 
 \paragraph{Why the rates differ.}
 Theorems~\ref{thm:gev} and~\ref{thm:sharp} give the sharp uniform
@@ -281,7 +307,7 @@ worst-case loss tends to one, uniformly in the stated range.
 The matching $O_A(\log\kappa\,\log d)$ cap with exact answers
 achieves TV $d^{-A}$ for every fixed $A>0$ on all centered Gaussians
 with covariance spectrum in this interval. Both conclusions rescale
-to precision spectrum in $[1,\kappa]$ without the OU normalization.
+to a precision spectrum in $[1,\kappa]$ without the OU normalization.
 \end{theorem}
 
 \begin{theorem}[Gaussian calls and risk]\label{thm:gaussian}
@@ -316,10 +342,11 @@ on a specified trajectory by a scalar formula with polynomially bounded
 coefficient sum. On one family, even Euclidean error $d^{1/20}$
 requires $\Omega(L^{5/2})$ observations with high probability, and
 $O(L^{5/2})$ suffice for $o(1)$ RMS error. Exactness concerns access
-to the trajectory. Theorem~\ref{thm:linear} concerns TV itself, but
-assumes a single starting vector, positive allowed error and bounded
-coefficients after the elimination in \eqref{eq:elimination}. Neither argument
-gives a superquadratic lower bound for $q_*(d)$.
+to the trajectory. Theorem~\ref{thm:linear} gives a separate TV
+obstruction for one start on products of two-normal mixtures,
+using monotonicity of the scalar paths. The stronger call lower bound
+of Theorem~\ref{res:stable} uses oscillatory products. None of these
+restrictions is imposed in $q_*(d)$.
 
 \paragraph{Beyond regular paths.}
 Theorems~\ref{thm:no} and~\ref{thm:cutoff} distinguish unknown
@@ -364,8 +391,8 @@ nonanalyticity. Our sharpness example varies with the derivative
 order and concerns a uniform Euclidean RMS estimate at positive
 interior time.
 
-For exact Gaussian scores, Liu \cite[Theorem 1]{liu} gives resolvent
-algorithms including an unknown-mean extension. The finite-message
+For exact Gaussian scores, Liu \cite[Theorem 1 and Proposition 12]{liu}
+gives resolvent algorithms including an unknown-mean extension. The finite-message
 converses there do not cover unrestricted real vector replies.
 Becker et al.\ \cite[Definition 2.3 and Theorem 4.4]{becker}
 determine the TV complexity $\Theta(\log\kappa\log(\sqrt d/\delta))$
@@ -389,7 +416,8 @@ $\widetilde\Theta(\sqrt d+d(E/\delta)^2)$ when
 $d^{-A'}\le\delta\le0.1$ and $d^{-A}\le E\le c\delta$ for fixed
 $A,A'>0$ and sufficiently small $c$. Their Corollary~J.1 gives
 $\widetilde\Theta(\sqrt d+d\epsilon^2)$ for fixed TV tolerance
-under their per-level promise, including access to all positive levels.
+under their per-level promise for $d^{-A}\le\epsilon\le
+c\delta/\sqrt L$, including access to all positive levels.
 
 Chen, Chen, Chewi, Lu, Wang and Zhang
 \cite[Theorems 1.1 and 1.2]{upper} treat second moment at most $d$
@@ -428,8 +456,19 @@ each required short product by real evaluations near the trajectory,
 with error relative to the computed block. The polynomial growth
 estimates of Coppersmith and Rivlin~\cite{cr} and Adcock, Platte
 and Shadrin~\cite{aps} concern fixed samples. Our quadrature
-obstruction allows the nodes to be placed arbitrarily and imposes
-exactness only when a new record is reached.
+obstruction allows arbitrary node placement and requires exactness
+only at new records in the upper half of the interval. Theorem~\ref{res:stable}
+derives approximate moment equations from sampling itself. Squaring the
+moment variable moves the signs of the correlations into the weights.
+
+\paragraph{Reading guide.}
+Sections~\ref{sec:tensornew}--\ref{sec:curved} give the regular-path
+upper bounds. The lower bounds and the coefficient restriction are in
+Sections~\ref{sec:precision}--\ref{sec:spectrum}. For the Gaussian
+risk see Section~\ref{sec:rot}. Sections~\ref{sec:trajectory}--\ref{sec:nocut}
+separate trajectory, scalar-update and smoothing restrictions.
+The remaining sections treat structural promises and the comparison
+with smooth targets lacking path regularity.
 
 \clearpage
 \tableofcontents
@@ -2545,6 +2584,462 @@ The requirement concerns exact integration at successive records.
 The residual evaluation in Section~\ref{sec:fast} is allowed to use
 a prediction at the very time being corrected.
 
+\subsection{The cost of bounding the effect of each reply}\label{sec:stable}
+
+The recording coordinates in the proof of Theorem~\ref{res:lower}
+serve just one purpose. They bound the coefficients left after
+eliminating the Gaussian part of the replies. We can therefore ask
+what happens to a sampler that keeps these coefficients small by
+design. On the same class of targets as in the second part of
+Theorem~\ref{res:near}, there is a sharp separation.
+
+\paragraph{Scalar updates with several starting vectors.}
+Give the sampler $p$ independent standard Gaussian vectors in
+$\R^d$, all available from the start. Each input and the output must
+be a specified scalar linear combination of these vectors and earlier
+replies. The scalars, times and stopping decisions may depend measurably
+on the vectors, all past replies and arbitrary private randomness.
+Additional randomness may choose scalars but cannot supply new vector
+directions. An algorithm specifies its coefficients as part of the rule,
+even when a representation is nonunique.
+
+Freeze the coefficients and times on any history. At a hypothetical
+variance $S>0$, replace the normalized reply at row $i$ by
+$-\sqrt{2t_i}\,x_i/(S+2t_i)+e_i$, with formal vector input $e_i$.
+Substitution gives, for each query and also the output ($t_j=0$
+there),
+\begin{equation}\label{eq:multirow}
+ \frac{x_j}{\sqrt{S+2t_j}}
+    =\sum_{l=1}^p A_{jl}(S) Z_l+\sum_{i<j}B_{ji}(S)e_i .
+\end{equation}
+These are coefficients of a triangular linear system with the
+decisions frozen. They do not differentiate the decision rules.
+A bound on the coefficients in consecutive updates need not bound
+the accumulated coefficients $B_{ji}$. In a scalar recursion an
+earlier perturbation is multiplied by every intervening state
+multiplier.
+
+\begin{result}[Scalar updates with bounded coefficients]\label{res:stable}
+Fix $B_1\ge1$, $C>0$, $b\ge0$ and $c_0,\gamma>0$ with
+$2c_0+\gamma<1$. On $\mathcal U_d(B_1)$ with
+\eqref{eq:curvature} at $\Delta\le d^{-c_0}$, take
+$\epsilon=d^{-C}$ and allow at most $\lfloor d^\gamma\rfloor$
+starting vectors. Among rules \eqref{eq:multirow} satisfying
+\[
+     |B_{ji}(S)|\le L^b\qquad(i<j,\ S\ge1)
+\]
+on every history, the minimax call count at TV $1/10$ is
+$\Theta(L^3/\log L)$. The lower bound already holds for centered
+products in a known basis and requires the coefficient bound only
+at dyadic $2\le S\le d^{1/4}$. The upper bound uses predetermined
+coefficients with $|B_{ji}(S)|\le1$ and attains TV
+$O(d^{-C}\sqrt L)$. With the same start budget and no bound on the
+$B_{ji}$, the minimax cost is $\Theta(L^2)$. Constants may depend
+on the fixed parameters.
+\end{result}
+
+There is a related distinction in numerical integration. Ketcheson,
+L\'oczi and Parsani~\cite[Sections 2.2 and 2.4]{klp} measure the
+amplification of a stage residual at the output of a Runge--Kutta
+step. Equivalent implementations can have different amplification.
+Here the perturbation enters a normalized oracle reply, and we track
+every later query as well as the output. The reference multiplier
+varies with time and with the test variance $S$.
+
+The restriction on the number of vectors matters. With $d$ independent
+starts one could almost surely express any desired vector in that
+basis alone, using adaptive scalars and zero reply coefficients.
+For a concrete choice, take $c_0=1/25$ and $\gamma=1/2$.
+The theorem then covers up to $\lfloor\sqrt d\rfloor$ starts.
+
+To see the claim without a coefficient bound, inspect the algorithm
+of Section~\ref{sec:curved}. Interpolation, the integrated defect and
+\eqref{eq:affineupdate} use scalar linear combinations. The only
+vector inputs to \eqref{eq:approxD} are previously computed vectors.
+Their norms determine scalars. Each stencil adds one independent
+Gaussian vector, as does each kick, so the initial vector and all
+later ones can be supplied by $O(L^2)$ starts. The algorithm can
+ignore future starts until needed. The lower bound follows from
+Theorem~\ref{thm:adaptive}, which imposes no span restriction.
+
+The lower bound with bounded coefficients uses a positive error
+allowance, however small its fixed inverse-polynomial order.
+
+\paragraph{Lower bound.}
+We give a quantitative version that also explains the size of the
+coefficients needed to evade the bound. We may assume $q\le L^4$.
+Put
+\[
+ \lambda=\frac{1-\gamma-2c_0}{16},\qquad
+ n_0=\lfloor d^{1-2\lambda}\rfloor,\qquad
+ \delta=d^{-(c_0+\lambda)},\qquad
+ \tau=d^{-(c_0+3\lambda)},\qquad \mu=10^{-4}\lambda .
+\]
+Use the scales $S=2^l$ for $1\le l\le\lfloor\lambda L/\log2\rfloor$.
+In the construction of Section~\ref{sec:precision} keep only the first
+Gaussian group and the real cosine group at each scale, each of size
+$n_0$. Use $\omega=\sqrt{\mu L}$, $m=\lceil100\mu L\rceil$ and
+the same tests on these two groups. Omit the rotation and all color
+terms. On a retained query return the exact score and otherwise return
+the base Gaussian score in every coordinate. These products are
+centered by symmetry. The active second moment is $O(n_0 d^\lambda)=o(d)$
+and standard Gaussian padding completes the construction.
+The Hessian calculation after \eqref{eq:tilt} gives the OU bound one
+and curvature error at most $2\delta\omega^2\le d^{-c_0}$.
+At any fixed level the failure probability is at most
+$O(L^2)\exp(-c n_0\tau^2)$ by the same scalar tail bounds. This
+absorbs the polynomial squared score discrepancy even at allowance
+$d^{-C}$. The field is fixed and Borel.
+
+We need concentration simultaneously over the starting combinations.
+Here $n_0\tau^2\asymp d^{\gamma+8\lambda}$. On a $1/4$-net of the
+unit sphere in $\R^p$ of size at most $9^p$, test all empirical
+Gaussian second moments to tolerance $\tau/2$. For a symmetric matrix,
+the maximum absolute quadratic form on the sphere is at most twice
+the net maximum, by approximating a maximizing unit vector. This gives
+the Gram estimate to tolerance $\tau$. As in Section~\ref{sec:precision},
+a $\tau/10$-net in the ball of radius $4\omega$ then gives the
+characteristic function estimate to tolerance $\tau$. Both log net
+sizes are $O(pL)=o(n_0\tau^2)$, so the simultaneous event has probability
+$1-o(1)$ across all groups. No scalar decision has been conditioned on.
+
+Work on this event with a retained output. At each scale use $T=T_S$
+as in \eqref{eq:rowcap}, the largest absolute weighted row sum over
+retained rows, including the output. No bound from the recording
+coordinates is being used here. We claim that whenever
+$T\le d^{10^{-10}\lambda}$,
+\begin{equation}\label{eq:gaintrade}
+ q_S\ \ge\ \frac{c\lambda^2 L^2}{\log L+\log(1+T_S)},
+ \qquad q_S=\#\{i\text{ retained query}:1/4\le r_i\le3/4\}.
+\end{equation}
+For each retained row $j$, write $a_j=A_j/|A_j|$ and
+$s_i=r_i\langle a_j,a_i\rangle$ as before. The Gaussian test ensures
+$\big||A_j|-1\big|\le3\tau$. A failed query has zero residual even
+though its Gaussian part remains in \eqref{eq:multirow}. The same
+$A_j$ and $B_{ji}$ apply to both groups at this scale because each
+scalar decision acts on the entire vector.
+
+With just the real tilt, use the real test $\cos(uh)$,
+$u=\omega z$ at the same $m+1$ grid points $1/2\le z\le1$.
+Put $x=\omega u$. After removing the unperturbed expectation and
+dividing by $\delta e^{-(\omega^2+u^2)/2}$, the target change is
+$\cosh(xr_j)-1$. The first-order change from the earlier replies is
+\[
+ x\sum_{i<j}B_{ji}v_i\sinh(xs_i).
+\]
+Indeed the two minus signs from differentiating the cosines cancel,
+and the Gaussian mean of the product of sines is
+$e^{-(u^2+\omega^2r_i^2)/2}\sinh(xs_i)$.
+All sums use retained indices. The replacement and Taylor estimates
+preceding \eqref{eq:expfit} apply to this real test. After a further
+division by $x$ we obtain
+\[
+ \left|\int_0^{r_j}\sinh(xs)\,ds-
+       \sum_{i<j}B_{ji}v_i\sinh(xs_i)\right|
+ \le \operatorname{poly}(L)d^\mu
+     \big(\delta(1+T)^2+\tau/\delta\big)\le d^{-.9\lambda}.
+\]
+Truncating and interpolating in $z$ as for \eqref{eq:moments} gives
+that estimate for every \emph{odd} degree through $\mu L$, with
+error $d^{-.003\lambda}$. In detail the coefficient bound is
+\[
+ (8e)^m\left[d^{-.9\lambda}+
+     (1+T)e^{\mu L}(e/100)^{m+1}\right]\le d^{-.003\lambda}
+\]
+eventually, and the factorial conversion costs at most one.
+
+The missing even moments are harmless. Testing with $sP(s^2)$
+transforms the integral into $\frac12\int_0^{r_j^2}P(y)\,dy$.
+The new nodes $s_i^2$ satisfy $0\le s_i^2\le r_i^2$ even for
+negative correlations. After multiplication by two their weights
+$2B_{ji}v_i s_i$ have absolute sum at most $2T$.
+Take $M_0=\lfloor\mu L/3\rfloor$, so $2M_0+1\le\mu L$ eventually.
+Repeat \eqref{eq:nodepoly}--\eqref{eq:nodemass} in $y$, with
+endpoint $r_j^2$, $k=\lceil12(\log L+\log(1+2T))\rceil$,
+$b_*=\lfloor M_0/(4k)\rfloor$ and $\delta_*=64/b_*^2$.
+Our bound on $T$ ensures $b_*\ge100$ eventually. The total moment
+error is at most $2\cdot9^{M_0}d^{-.003\lambda}=o(1)$.
+Use first crossings of the thresholds $.4+2l\delta_*\le .5$ by
+$r_j^2$, starting at $l=0$. Their disjoint preceding bands in squared
+radius all lie in $[1/16,9/16]$. Each needs more than $k/16$ earlier
+rows, proving \eqref{eq:gaintrade}.
+
+If $|B_{ji}|\le L^b$ then $T\le L^{4+b}$. Sum
+\eqref{eq:gaintrade} over $\Theta_\lambda(L)$ scales, with each
+query counted at most six times. Below a sufficiently small multiple
+of $L^3/\log L$ the output passes with probability $o(1)$, whereas
+its target probability is $1-o(1)$. This proves the lower bound.
+In fact at $q=O(L^2)$ a passing output on the simultaneous event
+requires $T_S\ge d^{c'}$ at a positive fraction of the scales,
+for some $c'>0$ depending also on the cap constant. At least half
+the scales have $q_S=O(L)$, and at each of them either the hypothesis
+of \eqref{eq:gaintrade} fails or its denominator must be $\Omega(L)$.
+
+\paragraph{Upper bound.}
+Use the direct predictor of Section~\ref{sec:stepnew} on the longer
+panels of Section~\ref{sec:length}. The algorithm has deterministic
+scalar coefficients. We check both accuracy and the behavior of
+\eqref{eq:multirow} across panel boundaries.
+
+Set $N=m=\lceil L\rceil$ and use the polynomial case of
+Section~\ref{sec:curved}, so $m_0\asymp N$. In every octave use
+a sufficiently large \emph{constant} number $1/h$ of panels of
+duration $H_0=2h$. For a prefix $T=H_0e^{-z}$ take
+$n=\lceil m/(1+z/D_0)\rceil$ as in Section~4.1.
+By \eqref{eq:velres} its RMS Taylor remainder is at most
+\[
+ K\sqrt{d m_0}\, e^{m_0/2}
+       (KT\sqrt{N/m_0})^n .
+\]
+Choose $D_0$ large enough for any required numerical exponent $D_*$,
+then $h$ small enough that $KH_0\sqrt{N/m_0}\le e^{-D_0}$.
+This gives error at most $d^{-D_*}$ on every prefix. Use
+$D_*>A+C+5$ with $A$ covering the endpoint choices in
+Section~\ref{sec:oldends}. The virtual first cell has the same
+accuracy. Use the fixed stencil of \eqref{eq:probe-rule} and take
+$h$ smaller if necessary for the absorption in Section~\ref{sec:switch}.
+Specifically, the fixed stencil size $k$ is chosen before $h$.
+The absolute sum of integration weights is at most $KT$ independently
+of $h$ by Section~\ref{sec:earlier}. The surviving RMS mean error is
+$O(h(\epsilon+d^{-D_*}))$.
+The total marking cost is at most
+$O(J m^2 d^{2\alpha}(\epsilon+d^{-D_*})^2)$, absorbed by
+$O(\epsilon\sqrt L)$ since $2\alpha\le C/2$. This proves the TV
+claim with $O(Lm^2/\log m)$ calls. One Gaussian vector per row,
+one per kick and one at initialization fit the stated start budget.
+
+Fix any $S\ge1$ throughout the elimination. On a panel of physical
+scale $a$ put $D=S/a$, and use the local variables of
+Section~\ref{sec:stepnew}. At elapsed time $u$ put $v=s-u$.
+For radius $r_i$ the local score after substitution is
+\[
+ -\frac{\widehat y(u)+r_i Z}{D+2v+r_i^2}
+       +\frac{e_i}{\sqrt{2v+r_i^2}},
+\]
+where the residual index here identifies the individual probe.
+Consequently the multiplier on the incoming center in the velocity
+row is $-\sum_i c_i/(D+2v+r_i^2)$, differing from $-1/(D+2v)$
+by $O(r_0^2)$ uniformly in $D$. Its absolute value and the coefficient
+of each new residual are bounded by a constant independent of $h,S,d$.
+
+Let $R(u)$ be the coefficient of the local panel input in the
+predicted center. For the scalar Gaussian flow the exact coefficient is
+$R_*(u)=\sqrt{(D+2(s-u))/(D+2s)}$. Both start at one.
+The velocity $-R_*(u)/(D+2(s-u))$ has Taylor remainder
+$O((KT)^n)$ on $[0,T]$, uniformly for $D>0$, by its binomial
+series. Thus the same prefix formulas, including virtual values,
+integrate it to error $O(Td^{-D_*})$ after reducing $h$.
+The absolute weight sum at a prefix is at most $KT$. Subtracting
+the two recursions gives
+\[
+ \max_u|R(u)-R_*(u)|\le
+ K H_0\big(\max_u|R(u)-R_*(u)|+r_0^2+d^{-D_*}\big)
+\]
+on the grid including the final mean. Absorb the first term.
+A residual entering within this panel has coefficient at most
+$K H_0$ at every later center in local units, by the same absorption
+with zero initial value and a single bounded forcing. Within its own
+row it cannot affect the other probes.
+
+For propagation to the next panel use units of the Gaussian
+standard deviation $\sqrt{S+2t}$ at the actual physical time $t$.
+The kick introduces no old residual. The multiplier across the panel
+in these units has modulus at most
+\[
+ \sqrt{\frac{D+2(s-2h)}{D+2(s-h)}}+
+ O\big(h(r_0^2+d^{-D_*})\big)\le 1+O\big(h(r_0^2+d^{-D_*})\big).
+\]
+Thus the product over $O(L/h)$ panels is at most two eventually,
+including changes of octave units. Conversion at an intermediate
+probe costs a bounded factor since $v\ge3/4$. A new local residual coefficient is divided by
+$\sqrt{D+2v+r_i^2}$ at a probe, or by $\sqrt{D+2(s-h)}$ at the
+panel exit, again at bounded cost. At output, the last change from
+$\sqrt{S+2t_-}$ to $\sqrt S$ costs at most two since $S\ge1$.
+Every $B_{ji}(S)$ is therefore bounded by $K' H_0$. The constant
+is independent of the final choice of small $h$, so choosing it
+once more gives the bound one. This argument is deterministic on
+every history. It proves Theorem~\ref{res:stable}.\hfill$\square$
+
+\subsection{How large must a coefficient be?}\label{sec:budget}
+
+The preceding proof gives a quantitative necessity. To see how
+closely it can be met, keep the fixed TV tolerance. In this case
+we can afford a small absolute error each time the algorithm
+multiplies by the unknown reference matrix. This permits the same
+difference scale for every direction. It also makes the update a
+linear combination with predetermined coefficients, even on histories
+with arbitrarily inaccurate replies.
+
+\begin{result}[Polynomial coefficient bounds]\label{res:budget}
+Retain all the hypotheses of Theorem~\ref{res:stable} except
+for its coefficient bound. Write $q_G(d)$ for the minimax cap with
+$|B_{ji}(S)|\le G$ for all $S\ge1$ on every history, where $G=G(d)\ge1$.
+Then
+\[
+ q_G(d)\ge c\left(L^2+\frac{L^3}{\log L+\log(1+G)}\right).
+\]
+For every fixed $\zeta>0$, $q_{d^\zeta}(d)=\Theta_\zeta(L^2)$,
+suppressing dependence on the other fixed parameters. Predetermined
+times and scalar coefficients suffice. In particular no
+$G=d^{o(1)}$ suffices for an $O(L^2)$ cap.
+\end{result}
+
+\begin{proof}
+The Gaussian lower bound holds for every $G$. For
+$G\ge d^{10^{-10}\lambda/2}$ it implies the displayed bound.
+Otherwise take $q\le L^4$ as before. Since $T_S\le L^4G$,
+\eqref{eq:gaintrade} applies at all scales eventually. Sum it as
+in the proof of Theorem~\ref{res:stable}.
+
+\paragraph{A fixed difference scale.}
+Use the polynomial case of Section~\ref{sec:length}, decreasing
+$\beta$ there to $\min(1,C,c_0,\zeta)/1000$ before choosing
+$\theta,R,K_0$ and the stencil size $k_0$. Keep the same expanding
+prefixes. At each enlargement do just one correction, including on
+the full panel. Use \eqref{eq:affineupdate} with $m=8n$ as before,
+but replace \eqref{eq:approxD} by
+\begin{equation}\label{eq:fixedD}
+ \mathcal D(V)=-
+ \frac{\mathcal S_0(x+\alpha_0 V)-\mathcal S_0(x)}{\alpha_0},
+ \qquad \alpha_0=d^{-6\beta}.
+\end{equation}
+Always use two fresh requests, even for $V=0$. Compress only
+before an enlargement. All operations on vectors are now additions
+and multiplications by public scalars. Each of the $O(L)$ panels
+uses $O(L)$ calls and $O(L)$ Gaussian vectors, so the cap and start
+budget hold.
+
+\paragraph{Accuracy under the marginal promise.}
+Suppose the expanded predictor has sup error $E\le d^{-7\beta}$.
+As in Section~\ref{sec:residual}, form the integrated defect $b$.
+On survival its coefficient norm satisfies
+\[
+ |b|_1\le d^{\beta/10}\|b\|_\infty
+ \le Kd^{\beta/10}(E+T d^{-20\beta}).
+\]
+For $|V|\le1$ the request shift in \eqref{eq:fixedD} is admissible.
+On survival, \eqref{eq:firstorder} and the curvature bound give
+\[
+ |\mathcal D(V)-D_0V|
+ \le K(d^{-c_0}|V|+\alpha_0 |V|^2+
+                  d^{-20\beta}/\alpha_0)
+ \le d^{-5\beta}|V|+K d^{-14\beta}.
+\]
+Here the two stencil remainders $O(d^{-6D_*})$ are absorbed by the
+field error bound. The additive term is the price of taking a
+difference without normalization.
+
+To check the shift before every call, let $U_j$ be the sum of norms
+of the computed coefficients through index $j$. As long as all
+directions used so far have norm at most one, the summation in
+\eqref{eq:affineupdate} gives
+\[
+ U_j\le |b|_1+2T(U_j+|b|_1)+K mT d^{-14\beta}.
+\]
+Since $T\le1/16$, this implies $U_j\le d^{-6\beta}$ eventually,
+also true for $U_0=|b_0|$. The next direction has norm at most
+$2m(U_j+|b|_1)\le1$. This proves the bound by induction up to
+the first mark. Subtracting the exact truncated recurrence as in
+Section~\ref{sec:affine} gives a coefficient error at most
+$KT(d^{-5\beta}|b|_1+m d^{-14\beta})$.
+The tail bound there is unchanged. Thus \eqref{eq:finalcor}, with
+the curvature error absorbed as in Section~\ref{sec:curved}, now gives
+\[
+ \|P_1-Y_T\|_\infty\le d^{-5\beta/2} E+K T m d^{-14\beta}.
+\]
+Compression costs at most $d^{\beta/10}$ plus the negligible
+polynomial approximation error. This restores a bound $d^{-8\beta}$
+before each enlargement, starting with the shortest prefix as in
+Section~\ref{sec:expand}. The final mean error is at most
+$d^{-8\beta}$ on survival.
+
+There are $O(L^2)$ requests. The mark probability is at most
+$O(L^2(d^{-4D_*}+d^{40\beta}\epsilon^2))=o(1)$ by
+Section~\ref{sec:variations}. The sum of unmarked entropy costs
+is $O(Ld^{-16\beta}/h)=o(1)$, since $1/h$ is bounded independently
+of $d$. Together with the endpoint choices of
+Section~\ref{sec:curved}, \eqref{eq:switched-law} proves TV $o(1)$.
+Here we require only fixed accuracy. Theorem~\ref{res:near}
+retains the sharper TV error by normalizing each direction.
+
+\paragraph{Coefficients on arbitrary histories.}
+We now analyze the deterministic linear rule itself. Fix $S\ge1$,
+put $D=S/a$ on a panel, and set all starts to zero when computing
+the effect of a formal residual. In the absence of a new residual
+the local stencil at time $v$ multiplies its center by
+\[
+ -g(v)=-\sum_i\frac{c_i}{D+2v+r_i^2},\qquad
+ \left|g(v)-\frac1{D+2v}\right|\le
+           \frac{K d^{-6D_*}}{D+2v}.
+\]
+Indeed expand the reciprocal in powers of $r_i^2/(D+2v)$.
+All positive powers of $r_i$ below $k_0$ cancel and
+$r_0^{k_0}=d^{-2\beta k_0}$. Equation~\eqref{eq:fixedD} now
+multiplies by $g(s)$, with exact cancellation of $x$.
+
+We record the response of one correction without a new forcing.
+Take either zero input or input $\sqrt{D+2s}$ and respectively put
+$Y(u)=0$ or $Y(u)=\sqrt{D+2(s-u)}$. For an arbitrary predictor
+of degree at most $n$ and error $E=\|P_0-Y_T\|_\infty$, we have
+\begin{equation}\label{eq:linearreset}
+ \|P_1-Y_T\|_\infty\le d^{-3\beta}E+K d^{-5D_*},
+ \qquad |b|_1+|\widetilde u|_1\le
+ Kd^{\beta/10}(E+d^{-6D_*}).
+\end{equation}
+Here no smallness of $E$ is needed. To verify this, write
+$G_T(t)=-1/(D+2(s-Tt))$. The change in the velocity due to
+the stencil is bounded by $K d^{-6D_*}(1+E)$, since
+$|Y|/(D+2v)\le1$. Both $G_T$ and the true velocity along $Y$
+have Taylor remainders at most $d^{-6D_*}$ at order $n$,
+uniformly in $D$, by their binomial series and $Wn\ge M_* L$.
+For $e_0=Y_T-P_0$, approximate $G_T e_0$ by the product of the
+degree-$(n-1)$ approximation of $G_T$ with the degree-$n$
+approximation of $Y_T$ minus $P_0$. The error is at most
+$K d^{-6D_*}(1+E)$. These approximations fit the $2n+1$ nodes.
+Equation~\eqref{eq:integrated} yields
+\[
+ \|b-(e_0-T\mathcal I(G_Te_0))\|_\infty
+       \le KT d^{-6D_*}(1+E).
+\]
+The inverse has norm at most two. Replacing $1/(D+2s)$ by $g(s)$
+in the coefficient recursion costs $O(Td^{-6D_*}|b|_1)$ by
+subtraction and absorption, and the truncation costs at most
+$2w^{-(m-2n-1)}|b|_1$ with $w=e^{W/2}$. Combining these bounds
+with $|b|_1\le d^{\beta/10}\|b\|_\infty$ proves
+\eqref{eq:linearreset}.
+
+For a unit incoming coefficient in Gaussian standard deviations,
+use the nonzero $Y$ above. Its initial displacement on the shortest
+prefix is at most $T$ there. By \eqref{eq:linearreset}, compression
+and enlargement, every expanded prediction has error at most
+$d^{-7\beta}$ and the final mean has error at most $d^{-8\beta}$.
+All intermediate query coefficients are bounded in Gaussian units,
+including those in \eqref{eq:fixedD} since every direction there has norm at most
+$2m(|b|_1+|\widetilde u|_1)$ by \eqref{eq:affineupdate}. After the kick the multiplier is at most
+\[
+ \sqrt{\frac{D+2(s-2h)}{D+2(s-h)}}+O(d^{-8\beta}).
+\]
+Across $O(L)$ panels the product is bounded uniformly.
+
+Finally insert a single unit residual within a panel with zero
+initial coefficient. Its local stencil coefficient is bounded by
+a constant, as in Theorem~\ref{res:stable}. In its own correction
+it contributes either $O(1)$ in sup norm to $b$ by
+\eqref{eq:integrated}, or $O(d^{6\beta})$ to a single matrix
+product by \eqref{eq:fixedD}. Before this correction the response
+is zero. Summing \eqref{eq:affineupdate} with $|g(s)|\le1$ and
+$2T\le1/8$ thus gives $|b|_1+|\widetilde u|_1\le Kd^{6\beta}$.
+After compression and enlargement the next predictor is bounded by
+$d^{7\beta}$. This bound persists by \eqref{eq:linearreset} with
+$Y=0$, since the combined amplification is at most
+$d^{\beta/10+\beta/5}$. In every correction the directions in
+\eqref{eq:fixedD} cost at most $2m(|b|_1+|\widetilde u|_1)$,
+so every probe and the exit coefficient are bounded by $d^{8\beta}$
+in local units. Conversion to Gaussian units and subsequent panels
+cost only a bounded factor, including the last change to $\sqrt S$.
+Thus every $|B_{ji}(S)|\le Kd^{8\beta}\le d^\zeta$, as required.
+\end{proof}
+
 \section{Adaptive queries with a public Gaussian spectrum}\label{sec:spectrum}
 The challenge is the response of a nonlinear sampler to the actual matrix. A scalar
 rational approximation argument applied to a scalar covariance would fail. The
@@ -2973,6 +3468,9 @@ draw that coordinate independently from its correct noisy law for each probe and
 ignore its reply, then sample its clean law independently at output. The marginal
 error calculation remains valid on averaging that fresh coordinate. This extension
 concerns the heat bound, since the OU Hessian diverges near zero time.
+The extra second moment is $\int x^4\varphi(x)\,dx=3$. To retain a
+budget of $2(d+1)$, start with at most $2d-1$, as in the hard
+Gaussian family of Section~\ref{sec:spectrum}.
 
 \section{Approximating the endpoint of a prescribed trajectory}\label{sec:trajectory}
 
@@ -3234,15 +3732,16 @@ In particular a universal, stable scalar quadrature on \emph{one exact trajector
 cannot by itself prove the desired $O(L^2)$ upper bound. A sampler may use different
 trajectories, query at other states, mix in additional randomness, process
 coordinates nonlinearly, or produce a different coupling with the same target law.
-Theorem~\ref{thm:traj} does not control those choices. The upper sampler in
-Section~\ref{sec:stepnew} also has to find its query points, which accounts for the
-gap between its cost and \eqref{eq:representation}.
+Theorem~\ref{thm:traj} does not control those choices. The direct sampler of Section~\ref{sec:stepnew} must also find
+its query points. Its cost includes those predictions.
 
 \section{Sampling by scalar updates from one Gaussian vector}\label{sec:linear}
-There is also a consequence for algorithms that query \emph{their own states}, with
-TV as loss. The restrictions in this section are substantial. The argument gives a
-tradeoff between the number of calls and the coefficients after eliminating the
-Gaussian part of the score.
+The centered products in Theorem~\ref{res:stable} have oscillatory
+densities. What if every active marginal is a mixture of just two
+Gaussians? For one starting vector we can exploit the scalar order
+of the coordinates. The tradeoff below applies within this narrower
+target family. Its proof uses a marginal test to force approximate
+quantile transport.
 
 Let $G\sim N(0,I_d)$ be the only starting vector. A query vector, and also the final
 output, is a scalar linear combination of $G$ and previous response vectors. Earlier
@@ -3285,8 +3784,9 @@ Fix $C>0$ and $K>0$. Under \eqref{eq:oracle} with positive allowed
 error $d^{-C}$, algorithms of the above form with
 $|B_{ji}(S)|\le K$ on every history require $\Omega_K(L^{7/3})$
 calls for worst-case TV at most $1/10$, for all sufficiently large $d$.
-This holds even on centered products with the OU and moment bounds
-of Theorem~\ref{thm:traj}.
+This holds even on centered products of two-normal mixtures
+with Gaussian padding and the OU and moment bounds of
+Theorem~\ref{thm:traj}.
 
 More generally, omit the coefficient bound and assume a query cap at
 most $L^3$. For all sufficiently large $d$ and every $L^{-1/3}\le\rho\le e^{-100}$,
@@ -4135,10 +4635,14 @@ For common spherical covariance, Aghapour and Bayraktar
 bound whose discretization term still scales inversely with the
 number of steps at fixed noise range.
 
-In the exact model, Becker et al.\ \cite[Definition 2.3 and Section 5]{becker}
-study oblivious scalar spans and give a square-root dimension factor
-in a strongly log-concave Wasserstein guarantee. Our bound is uniform
-in the upper curvature and uses a single unprojected Gaussian.
+For centered targets with $I\preceq\nabla^2 V\preceq\kappa I$,
+Becker et al.\ \cite[Theorem 5.2]{becker} use a projected Gaussian
+start and obtain $W_2$ error $\delta$ with
+$O(\sqrt d\,\log^{7/2}(e\kappa d/\delta))$ exact queries in their
+accuracy range. Theorem~\ref{thm:span} uses one unprojected Gaussian
+and predetermined scalar coefficients as in their Definition~2.3.
+It takes $O(M_\delta^{7/2}/\log(eM_\delta))$ calls for
+$M_\delta=\log(ed/\delta)$, uniformly in $\kappa$.
 For Gaussians we quantify saturation at absolute accuracy, building on
 the rational viewpoint of \cite{becker,liu,newman}. Exact smoothing
 is distinct from access to the original gradient in
@@ -5293,53 +5797,67 @@ distance over couplings. A uniform bound in this absolute metric does
 not imply a uniform TV bound for very thin directions.
 
 \begin{theorem}\label{thm:span}
-Let $0<\delta\le1/4$, $P\propto e^{-V}$, $\mathbb E X=0$ and $I\preceq\nabla^2
-V\preceq\kappa I$. With just one initial Gaussian and predetermined linear
-combinations of past states and exact smoothed scores, $O(\log^5(ed/\delta))$ calls
-suffice for $W_2\le\delta$.
+Let $0<\delta\le1/4$, $P\propto e^{-V}$, $\mathbb E X=0$ and
+$I\preceq\nabla^2 V\preceq\kappa I$. Set $M_\delta=\log(ed/\delta)$.
+With one initial Gaussian and predetermined linear combinations of
+past states and exact smoothed scores,
+$O(M_\delta^{7/2}/\log(eM_\delta))$ calls suffice for $W_2\le\delta$,
+uniformly in $\kappa$.
 \end{theorem}
 \begin{proof}
-The noise used to protect marginal queries is unnecessary here. We
-can iterate a polynomial approximation to the flow simultaneously at
-all its nodes. To prevent error growth across octaves, we will need
-positivity only for the row used at the end of a step.
+Two features of exact access are useful here. We can evaluate all
+the nodes of an implicit quadrature rule at provisional positions
+without protecting their marginals. Also, at a step length of order
+$m^{-1/2}$, one sweep already contracts by that order. Exponential
+accuracy in $m$ therefore takes only $O(m/\log m)$ sweeps.
 
-Take $J_{\delta}=\lceil\log_2(64d/\delta)\rceil$, $t_\pm=2^{\pm4J_{\delta}}$,
-$J=8J_{\delta}$, $B=2$, $U=1$, and the single-path $m$ computed with
-$2^{-J_{\delta}}$ in place of $\delta$. Set $a=c m/K^2$ rounded down as in
-\eqref{eq:12}. Take steps of actual duration $a$ without a kick. At $m$ cosine
-extrema of $[0,a]$, start every position at $x$ and perform $\lceil C m\rceil$
-sweeps
+Take $m=m_1+\lceil\log_2(64d/\delta)\rceil$ for a sufficiently
+large absolute integer $m_1$, $t_\pm=2^{\pm4m}$ and $J=8m$.
+Use the local units of Section~\ref{sec:heatnew} on each octave
+$[a,2a]$. Log-concavity and the posterior covariance identity give
+$-I\preceq H\preceq0$ on $[1/2,4]$. Take steps of length
+$h=1/\lceil K\sqrt m\rceil$ in local time, from $2$ down to $1$,
+without a kick. For the true velocity on a step from $x\sim q_s$
+the degree-$(m-1)$ Taylor approximation has RMS error at most
+$\eta=e^{-20m}$ at every time on that step, by
+\eqref{eq:flow-remainder} with sufficiently large $K$.
+This uses $\sqrt d\le e^{m/2}$.
+
+At the $m$ Gauss--Legendre nodes $u_i$ of $[0,h]$ start all
+$y_i=x$. A sweep updates every position from the previous sweep by
 \[
- y_i^{\rm new}=x+\int_0^{u_i} I_a[F_{s-u_j}(y_j)](v)\,dv ,
+ y_i^{\rm new}=x+\int_0^{u_i} I_h[F_{s-u_j}(y_j)](v)\,dv ,
 \]
-where $I_a$ is cosine-extrema polynomial interpolation. Use the endpoint of the
-last sweep. The integral operator has maximum row norm $\le2a$ in the sup norm.
-Changing to cosine angle bounds the integral by $(\pi/2)a$ times the angular RMS,
-which is at most the discrete cosine RMS with half-weight endpoints by
-orthogonality. Indeed the two mean squares agree on all cosine modes below the
-top one, whose squared discrete norm is twice its continuous norm.
-This also holds for Hilbert-valued data. In local units $-I\preceq H\preceq0$ by
-log-concavity and the Gaussian covariance formula. On true inputs let $E$ be the
-maximum, over nodes, of the RMS
-distance from the exact trajectory. Insert its Taylor polynomial
-from \eqref{eq:9} for the velocity. Integrating its interpolation
-error costs at most $2a\eta$ at nodes and $a\eta$ on the interval.
-This gives the recursion $E_{\rm new}\le 2a E_{\rm old}+3a\eta$, starting at most
-$a\sqrt d$. Thus local endpoint error is $O(a\eta)$.
+where $I_h$ interpolates the given values at these nodes. Use
+$k=\lceil K' m/\log(em)\rceil$ sweeps, and in the last sweep also
+evaluate the same integral at $h$ to obtain the next start. By
+\eqref{eq:integrated} after scaling, each integral is bounded by $h$
+times the largest input norm, also for data in an RMS Hilbert space.
+For the maximum $E$ of the nodal RMS errors on a true input this gives
+\[
+ E_{\rm new}\le h E_{\rm old}+2h\eta,\qquad E_{\rm initial}\le h\sqrt d.
+\]
+Indeed insert the Taylor polynomial under the integral and at the
+nodes, and use the spatial Lipschitz bound for the error in positions.
+For the initial estimate use $\|F_v\|_{L^2(q_v)}
+\le\sqrt{d/(2v)}$ and integrate the true velocity. The same error
+recurrence applies at the endpoint. Since
+$k\log(1/h)\ge 22m$ for large fixed $K'$, the endpoint error is
+$O(h\eta)$.
 
-For two starts separated by $b$, the nodal differences stay bounded by $|b|/(1-2a)$
-and differ from $b$ by at most $4a|b|$. The endpoint quadrature weights are
-nonnegative and sum to $a$.
-Indeed writing $n=m-1$, after a positive scaling the weights at $\theta_i=i\pi/n$ equal
-$1-\sum_{1\le j\le n/2}' 2\cos(2j\theta_i)/(4j^2-1)$
-by integrating the cosine expansion, with a half term at $2j=n$ when present. The
-absolute coefficient sum is below one by telescoping. At the final sweep replace
-each position difference by $b$ inside the segment Hessian formula, at cost at most
-$4a^2|b|$. The main term is $(I+a\bar H)b$ with $-I\preceq\bar H\preceq0$.
-Thus the product of numerical Lipschitz constants is at most $\exp(4aBJ)\le2$ by
-the choice of $a$ and $J=O(m)$. Telescoping local discrepancies on true marginals
-costs $O(BJ\sqrt{t_+}\eta)$ in physical units.
+We also need stability between different starts. For starting
+difference $b$, all position differences have norm at most
+$|b|/(1-h)$ and differ from $b$ by at most $2h|b|$.
+In the last sweep use the segment average Hessian at each node.
+Replacing the position differences there by $b$ costs at most
+$2h^2|b|$. The endpoint weights are positive and sum to $h$, so
+the main difference is $(I+h\bar H)b$ with $-I\preceq\bar H\preceq0$.
+This linear map has norm at most one. Rescaling input and output by
+the same $\sqrt a$ preserves the bound. The product of the numerical
+Lipschitz bounds is at most
+$(1+2h^2)^{J/h}\le e^{2Jh}$. This factor is $e^{O(\sqrt m)}$.
+The endpoint choices allow for it. Telescoping in physical units
+on true marginals now costs $O(e^{2Jh}J\sqrt{t_+}\eta)$.
 
 It remains to couple the high-noise endpoints. Write $Y_b=Z+bX$ and $M_b(y)=\mathbb
 E[X\mid Y_b=y]$ for $0\le b\le u=(2t_+)^{-1/2}$. The conditional potential has
@@ -5355,24 +5873,26 @@ Differentiating $\mathbb E f(Z+bX)$ for smooth compactly supported $f$ gives the
 continuity equation with velocity $M_b$. The complete Lipschitz flow therefore
 couples $Z$ to $Y_u$ with RMS distance at most $\int_0^u b\sqrt d\,db=\sqrt
 d\,u^2/2$. Scaling by $1/u$ yields an initial error of at most $\sqrt
-d/(2\sqrt{2t_+})$ before the Lipschitz factor two. The comparison uses no score
-calls. The lower endpoint costs $\sqrt{2dt_-}$. Here $m\ge\log(64d/\delta)$ for
-sufficiently large $m_0$, so $D_1$ in the tolerance $\eta=e^{-D_1m}$ may be chosen
-to absorb $BJ\sqrt{t_+}$. These errors together with the local charges give
-$W_2<\delta$.
+d/(2\sqrt{2t_+})$ before multiplication by $e^{2Jh}$. The comparison uses no score
+calls. The lower endpoint costs $\sqrt{2dt_-}$. Thus total error is
+at most
+\[
+ e^{2Jh}\left(\frac{\sqrt d}{2\sqrt{2t_+}}
+      +O(J\sqrt{t_+}e^{-20m})\right)+\sqrt{2dt_-}<\delta ,
+\]
+by the choices of $m,t_\pm$ and sufficiently large $m_1$.
 
-Each physical heat score at $y$ equals $\beta$ times the interpolant score at
-$\beta y$ for $\alpha/\beta=\sqrt{2r}$. The times and scalar coefficients are
-predetermined. Take an unused first score at the unscaled initial Gaussian if
-necessary. The calls are $1+O(BJm^2/a)=O(m^5)$. This bound assumes exact heat
-queries.
-In particular it supplies no simulation from the original gradient.
-
-To encode the tolerance if only $d,\kappa$ and the call budget
-may be used, pad to $\lceil C_{\rm pad}(J_{\delta}+m_0)^5\rceil$ with ignored
-interior queries and copy the final state. This is strictly increasing
-in the integer $J_{\delta}$ for large $C_{\rm pad}$. All coefficients are then
-recoverable from the budget. The scale $t_+$ is an exact-real parameter.
+A heat score at position $y$ and time $r$ equals $\beta$ times
+the interpolant score at $\beta y$ when $\alpha/\beta=\sqrt{2r}$.
+An unused first query at the unscaled initial Gaussian is allowed.
+All subsequent query positions and the output are predetermined
+scalar combinations in the stated span. The cap is
+$1+O(Jmk/h)=O(m^{7/2}/\log(em))$. If the tolerance must be encoded
+by the cap, pad with ignored interior calls to
+$\lceil C_{\rm pad}m^{7/2}/\log(em)\rceil$ for a large absolute
+constant. This is strictly increasing in the integer $m$, so the
+schedule is recoverable from the cap. No evaluations of the clean
+potential are used.
 \end{proof}
 
 \subsection{Saturation of the Gaussian complexity}\label{sec:rational}
@@ -5472,7 +5992,8 @@ Section~\ref{sec:ends}. Use $d-1$ active coordinates then.
 
 Under the marginal promise at every positive level, for one draw at TV $\le1/3$,
 both minimax total calls and minimax adaptive rounds at any fixed polynomial width
-are $\Theta_C(L^2/\tau_\epsilon)$. Within these calls one can reach
+are $\Theta_C(L^2/\tau_\epsilon)$. The threshold dimension may depend
+on the fixed polynomial width bound. Within these calls one can reach
 $O_C(\epsilon\sqrt L)$ TV, and $\Omega(\epsilon\sqrt L)$ TV is unavoidable even
 with unlimited calls. Exact equality of the constants is not asserted. The
 frequency side information is used by the upper algorithm. The lower bound remains
@@ -6149,10 +6670,9 @@ $O(1/\sqrt d), O(1/d)$ and the log ratio bounds above. Its radial bound follows
 from the original ones off the transition and the gradient bound on it. The
 positive part of the new log density ratio to $G$ is $O(d)$ everywhere and
 $O(e^{-c'p})$ below the lower radius. The mass above that radius is at most
-$\alpha+e^{-c'p}$ up to the normalizer. Thus its relative entropy is
-$O(d\alpha)+O(d e^{-c'p})=O(1)$. The test still gives a worst-case loss above
-$1/(4d)$. This proves the separation. The obstruction is specific to the
-high-accuracy regime.
+$\alpha+e^{-c'p}$ up to the normalizer. Thus the relative entropy is
+$O(d\alpha)+O(d e^{-c'p})=O(1)$, while the test still gives a worst-case
+loss above $1/(4d)$ at this small tolerance.
 \end{proof}
 
 \section{An upper bound without heat-path regularity}\label{sec:general}
@@ -6863,158 +7383,92 @@ proves the assertion.
 
 At fixed inverse-polynomial precision the regular OU bounds
 differ by a factor of order $\sqrt L\log L$. The exact minimax
-order remains open. The prescribed trajectory and causal integration
-results concern more constrained tasks. The dependence on the
-allowed error beyond the inverse-polynomial regime also remains
-open where the desired accuracy is attainable.
+order remains open. Theorems~\ref{res:stable} and~\ref{res:budget} separate
+polylogarithmic from polynomial coefficient bounds close to
+Gaussian curvature. Between these regimes we have a lower bound,
+but no matching construction. The trajectory and quadrature lower
+bounds impose different restrictions. Beyond
+inverse-polynomial precision, which allowances permit fixed TV error,
+and what is the least cost when it is attainable?
 
 For Gaussians, the dependence of the efficient cap on an independent
 output tolerance and on larger allowed errors is unresolved. In
 the exact scalar span the absolute Wasserstein bounds leave a gap
-between powers two and five for centered non-Gaussian targets.
+between powers two and $7/2$ on the full centered strongly
+log-concave class when the condition number is large.
 For smooth potentials the dimension exponent at fixed TV is determined,
 but the powers of logarithms and a joint accuracy law are open.
 A lower bound on total calls alone gives no corresponding
 parallel-depth lower bound.
 
+\paragraph{Author contributions and use of AI.}
+Qian Peng and Peiwei Wu conceived the research program, shaped the
+framework and proof strategy, and take responsibility for the content
+of the paper. AI assistants (Antigravity and Codex) contributed to
+proof exploration, verification scripting, Lean 4 formalization, and
+manuscript drafting.
+
 \appendix
 \section{Scope of verification}\label{sec:checks}
-The companion program \texttt{verify.py} uses exact rational arithmetic
-for finite identities and floating point for numerical examples.
-The theorems are analytic. In particular, the tests do not certify
-the supremum over measurable algorithms, the uniform estimates in
-the order or the asymptotic probability bounds.
 
-\paragraph{Polynomial correction, curvature and precision.}
-The program compares short interpolated products with rational
-convolutions, including noncommuting matrix coefficients, and checks
-that every ordered pair in the triangular solve occurs exactly once.
-Reduced examples use Gauss interpolation, compression, enlargement,
-a last uncompressed update and a discontinuous field. They compare
-selected scalar distributions with independent integration. Some
-tests use small displacements to isolate the polynomial algebra.
-Separate examples check likelihood thresholds. These runs use
-smaller degrees and constants than the asymptotic construction.
+All sampling and complexity results are proved analytically.
+The companion program \texttt{verify.py} checks finite instances.
+The archived Lean~4 source covers selected intermediate statements.
+Neither substitutes for the arguments about measurable query rules,
+uniformity in the dimension and derivative order, or the comparison
+of the output laws.
 
-Other tests cover the shifted resolvent calculation, Appell moments,
-factorial weights, heat derivatives with the deterministic matrix
-removed, and the recurrence for the affine inverse. They test cached
-repetitions, nearly coincident points, elimination with failed rows,
-color collisions, signed moment extraction and polynomial growth
-at a record. Auxiliary numerical examples with online linear
-systems and Fourier tests are separate from the sampling guarantees.
+\paragraph{Finite calculations.}
+Rational calculations compare polynomial products with convolutions
+for noncommuting matrices, enumerate the contributions to the triangular
+recursion, and test the recurrence for the affine inverse. They also
+check stencil moments, contraction and commutator identities, the
+continuous first cell of the least-squares rule, and examples of
+determinant and conditional-risk identities. The program checks
+the odd-moment substitution in Section~\ref{sec:stable} and
+propagates individual residuals through a small scalar scheme.
+It also checks the fixed-scale difference and an affine correction
+in Section~\ref{sec:budget}. For Section~\ref{sec:span} it tests the sweep and endpoint maps
+on a scalar Gaussian flow.
 
-\paragraph{Time derivatives and stopped comparison.}
-The tests compare small tensor flattenings, Gaussian contractions,
-noncommuting heat expansions and both commutator signs. Other checks
-compare the full leading logistic polynomial through order thirteen
-with a Stirling number expansion and test Legendre projection,
-ordinary and virtual time gaps, interpolation moments, Gaussian
-likelihood ratios and a stopped finite tree. Scalar flow tests compare
-predicted pre-noise means with quantile transport. They use small
-orders and selected feasible weights. On 200 graded prefixes, the
-program solves a Legendre moment system on selected available nodes
-and checks monomials from both ends, including the virtual first cell.
-A separate scalar test fixes
-the probe randomness, integrates the initial mixture numerically and
-averages the final Gaussian increment at six thresholds. It checks
-selected distribution function values only.
+Floating-point calculations compare selected scalar flow endpoints
+with quantile transport and evaluate distribution functions at finitely
+many thresholds. Further examples include the cosine filter, Gaussian
+rotations, the public-frequency decoder, a discontinuous adaptive
+slice, and a finite posterior tilt. The small numerical schemes use
+reduced orders and step counts. They do not simulate the full
+codebooks, establish a TV bound from finitely many thresholds, or
+provide a bit-complexity analysis.
 
-\paragraph{Spectral and information bounds.}
-The tests include adaptive rational denominators, reflected roots,
-sampled Gram matrices, quadrature for a square root, cosine filters,
-and the means before adding noise in rotated two-dimensional updates.
-A separate test compares Gaussian entropy differences with integrated
-score discrepancies for noncommuting covariances. The large-eigenvalue example
-tests local algebra beyond the moment budget. Other examples test
-a discontinuous adaptive change of variables on a simplex (including
-a comparison with the result of omitting the Jacobian), exact
-finite evaluation ranks, posterior variance, likelihood caps and
-risk transfer. No exponentially large codebook or level fallback
-integral is simulated.
+\paragraph{Archived formal results.}
+The Lean~4 companion linked in the README uses earlier numbering.
+For Theorem~\ref{thm:regular} it checks, among other ingredients,
+stencil identities, scalar mesh estimates and a first-mark
+decomposition. The quadrature extension takes a bound on the
+integration functional as input. For Theorem~\ref{thm:adaptive}
+it proves a rational approximation obstruction under explicit grid,
+degree and dimension hypotheses. The passage from adaptive queries
+to those polynomials uses the analytic rotation and concentration
+argument of Section~\ref{sec:spectrum}. For Theorem~\ref{thm:gaussian}
+it checks rotation, filter and dyadic identities.
 
-\paragraph{Specified and sampled endpoints.}
-Numerical checks include the scalar flow, derivative extrapolation,
-a contour integral, repeated zeros and dyadic overlap. Algebraic
-comparisons test triangular elimination with prescribed pass patterns.
-They neither prove monotonicity from empirical distributions nor
-verify the analytic strip estimates uniformly.
+For Theorems~\ref{thm:gev} and~\ref{thm:sharp} the archive includes
+factorial convolutions, parity cancellation, a scalar balance
+estimate and a beta integral. Its Legendre implication assumes the
+projection inequality. For Theorems~\ref{thm:traj}
+and~\ref{thm:linear} it includes strip and dyadic estimates.
+The final summation for one starting vector assumes the per-scale
+alternative and both summed budgets. For Theorems~\ref{thm:no}
+and~\ref{thm:cutoff} it includes masking, determinant and geometric
+sum identities. These formal statements do not assert the numbered
+sampling theorems. In particular the archive does not establish
+Theorems~\ref{res:fast}--\ref{res:near}, Proposition~\ref{res:records},
+Theorems~\ref{res:stable} and~\ref{res:budget}, or the complexity bound in
+Theorem~\ref{thm:span}.
 
-\paragraph{The initial distribution in Section~\ref{sec:chain}.}
-Consider a unit point mass at $1$ with $U=t_+=1$ in one dimension.
-The two possible starts are $N(1,2)$ and $N(0,2)$. Their densities
-cross at $1/2$, so their TV distance is
-$2\Pr\{Z\le 1/(2\sqrt2)\}-1=0.27632639\ldots$ for a standard normal $Z$.
-Projection onto the first state gives the same lower bound on path TV
-even if all subsequent transition kernels agree. The program evaluates
-this probability and checks a finite-state example in which the entire
-joint relative entropy comes from the initial distributions. This
-explains the role of $N^*$ in the proof.
-
-\paragraph{Polynomial probes and numerical quadrature.}
-For the squared-radius stencil the program checks polynomial moments
-exactly at rational nodes. With the two signs averaged, odd moments
-vanish and interpolation removes the required even moments. A one-sided
-evaluation of this particular stencil fails the odd-moment test.
-The continuous first cell of the time fit is tested by integrating
-monomials exactly. Experiments with a nonlinear mixture, a perturbed
-time grid, Gaussian quadrature and the paired amplitude decoder use
-floating point. In particular the wrapped Gaussian medians use
-numerically truncated tails.
-
-\paragraph{Posterior identities and the correction.}
-The program checks the centered tilt of Lemma~\ref{lem:sector} on a
-two-dimensional finite posterior by subtracting the mean change in
-Gaussian log likelihood. For a constant scalar drift $g$, write
-$M_n(m,v)=\E(m+\sqrt v Z)^n$. In the Brownian case the series for
-the corrected moment at time $h$ reduces to
-\[
- M_n(m+gh,2\xi h)=
- \sum_{j=0}^n\binom nj(gh)^j M_{n-j}(m,2\xi h).
-\]
-The program compares both sides with rational parameters through degree
-eleven. Separate numerical tests cover the Gaussian transition factors
-and the likelihood of a weak observation. For the rare mixture the
-finite posterior calculation checks substitution of a component,
-without simulating a failed gate.
-
-Other rational checks cover heat derivatives, weighted divergence
-with a free output and conditional risk. The scalar tests and short paths also
-include conservative choices of the step size. Both pilot paths start from a
-Gaussian. The common true start in Section~\ref{sec:chain}, tensor
-induction, complex continuation, all-level guarantees and minimax
-bounds rely on the analytic proofs.
-
-\paragraph{Formal verification in Lean~4.}
-Lean verifies selected identities and conditional estimates used in
-Theorems~\ref{thm:regular}--\ref{thm:gaussian},
-\ref{thm:gev}--\ref{thm:sharp} and \ref{thm:traj}--\ref{thm:cutoff}, while
-the sampler constructions, adaptive statistical reductions and end-to-end
-risk and complexity theorems are analytic, and the Python program tests
-finite examples.
-
-For the direct sampler the formal results include stencil and
-extrapolation identities and a first-mark decomposition. The Gaussian
-arguments include a rational obstruction under grid and degree
-hypotheses, rotation identities and filter estimates. For material
-derivatives the archive contains factorial convolutions, parity
-cancellation and a beta integral. The Legendre bound takes the
-scalar projection inequality as a hypothesis. The sum over scales
-in the one-start argument assumes the per-scale alternative and
-both sum bounds. The paper proves those inputs and the scale count.
-For the remaining lower bounds the formal results include masking
-and determinant identities and geometric sums. In particular the
-Haar conditioning and the reduction from marginal errors to a
-sampling law are analytic.
-
-Theorems~\ref{res:fast}--\ref{res:near} and
-Proposition~\ref{res:records} are proved analytically here.
-The archived formalization does not include the recursive correction,
-the fixed-field precision argument, the conditional cumulant
-comparison or the sharp moving-endpoint count.
-\clearpage
 \pdfbookmark[1]{References}{references}
 \begin{thebibliography}{99}
+\setlength{\itemsep}{1.5pt}
 \small
 \bibitem{aps}
 B. Adcock, R. B. Platte and A. Shadrin.
@@ -7048,8 +7502,8 @@ arXiv:2611.18542, 2026.
 
 \bibitem{series}
 A. Bostan, F. Chyzak, F. Ollivier, B. Salvy, \'E. Schost and A. Sedoglavic.
-\href{https://arxiv.org/abs/cs/0604101}{Fast computation of power series solutions of systems of differential equations}.
-arXiv:cs/0604101, 2006.
+\href{https://mathexp.eu/bostan/publications/BCOSSS07.pdf}{Fast computation of power series solutions of systems of differential equations}.
+In \emph{Proceedings of the Eighteenth Annual ACM--SIAM Symposium on Discrete Algorithms} (2007), 1012--1021.
 
 \bibitem{upper}
 F. Chen, S. Chen, S. Chewi, J. Lu, L. Wang and M. S. Zhang.
@@ -7095,6 +7549,11 @@ T. Goda, Y. Kazashi and K. Tanaka.
 \href{https://doi.org/10.1137/24M1634163}{How sharp are error bounds? Lower bounds on quadrature worst-case errors for analytic functions}.
 \emph{SIAM J. Numer. Anal.} \textbf{62} (2024), no.~5, 2370--2392.
 
+\bibitem{klp}
+D. I. Ketcheson, L. L\'oczi and M. Parsani.
+\href{https://doi.org/10.1137/130936245}{Internal error propagation in explicit Runge--Kutta methods}.
+\emph{SIAM J. Numer. Anal.} \textbf{52} (2014), no.~5, 2227--2249.
+
 \bibitem{kw}
 Y. Kou and Y. Wang.
 \href{https://arxiv.org/abs/2610.09166}{Lower bounds for parallel diffusion sampling}.
@@ -7122,13 +7581,12 @@ D. J. Newman.
 \emph{Michigan Math. J.} \textbf{11} (1964), no.~1, 11--14.
 
 \bibitem{jets}
-OpenAI.
-\href{https://github.com/openai/math/tree/main/preprints/Subpolynomial-query-complexity-for-well-conditioned-log-concave-sampling-September-26-2026}{Subpolynomial query complexity for well-conditioned log-concave sampling}.
+\href{https://github.com/openai/math/blob/main/preprints/Subpolynomial-query-complexity-for-well-conditioned-log-concave-sampling-September-26-2026/article.pdf}{Subpolynomial query complexity for well-conditioned log-concave sampling}.
 Research preprint, September 26, 2026.
 
 \bibitem{peng}
 Q. Peng and P. Wu.
-\href{https://doi.org/10.5281/zenodo.25436409}{The exact double-logarithmic query exponent for well-conditioned log-concave sampling}.
+\href{https://doi.org/10.5281/zenodo.25436410}{The exact double-logarithmic query exponent for well-conditioned log-concave sampling}.
 Zenodo, 2026.
 
 \bibitem{sugihara}
@@ -7153,7 +7611,7 @@ arXiv:2609.24622, 2026.
 
 \bibitem{wu}
 P. Wu and Q. Peng.
-\href{https://doi.org/10.5281/zenodo.25423183}{Quantitative subpolynomial query bounds for well-conditioned log-concave sampling}.
+\href{https://doi.org/10.5281/zenodo.25424911}{Quantitative subpolynomial query bounds for well-conditioned log-concave sampling}.
 Zenodo, 2026.
 
 \bibitem{xp}

@@ -6110,12 +6110,182 @@ def curvature_checks_suite():
 
 
 
+def scalar_checks_suite():
+    """Small tests for scalar restrictions and exact-score sweeps."""
+    def odd_moments():
+        nodes = (F(-4, 5), F(1, 3), F(-1, 4), F(0), F(3, 5))
+        weights = (F(2, 3), F(-1, 4), F(-3, 8), F(5), F(1, 2))
+        for r in (F(0), F(1, 3), F(2, 3), F(1)):
+            for j in range(10):
+                exact = r**(2*j+2)/(2*j+2)
+                first = sum(w*s**(2*j+1) for w, s in zip(weights, nodes))
+                second = sum(2*w*s*(s*s)**j for w, s in zip(weights, nodes))
+                require((r*r)**(j+1)/(j+1)-second == 2*(exact-first))
+                require(sum(abs(2*w*s) for w, s in zip(weights, nodes))
+                        <= 2*sum(map(abs, weights)))
+        require(sum(w*s for w, s in zip(weights, nodes)) !=
+                sum(w*abs(s) for w, s in zip(weights, nodes)))
+        for c0, gamma in ((F(1, 25), F(1, 2)), (F(1, 5), F(1, 3)),
+                          (F(1, 1000), F(997, 1000))):
+            gap = (1-gamma-2*c0)/16
+            require(gap > 0 and 1-2*gap-2*(c0+3*gap) == gamma+8*gap)
+        require(.01*log(8*math.e)+.0001+.01*log(math.e/100)+1e-10 < -.003)
+
+    def cosine_test():
+        # Integrate over one Gaussian after conditioning, including the
+        # cases with negative or singular correlation.
+        w, u, ri, rj = 1.15, .9, .72, .83
+        grid = [(i/200, exp(-.5*(i/200)**2)/(200*sqrt(2*pi))
+                 ) for i in range(-2000, 2001)]
+        base = exp(-.5*(w*w+u*u))
+        tilt = fsum(p*cos(u*z)*(exp(-.5*w*w*(1-rj*rj))*cos(w*rj*z)
+                    - exp(-.5*w*w)) for z, p in grid)
+        near(tilt/base, math.cosh(w*u*rj)-1)
+        for rho in (-1., -.6, 0., .8, 1.):
+            v, b = ri*sqrt(1-ri**2), -1.2
+
+            def observed(t):
+                k = -t*b*w*v*exp(-.5*w*w*(1-ri**2))
+                return exp(-.5*u*u*(1-rho**2))*fsum(
+                    p*cos(u*(rho*z+k*sin(w*ri*z))) for z, p in grid)
+
+            step = 1e-5
+            derivative = (observed(step)-observed(-step))/(2*step)
+            near(derivative/base, w*u*b*v*math.sinh(w*u*ri*rho), 1e-9)
+
+    def panel_transfer():
+        # Compare triangular elimination in physical units with local runs.
+        # Two rows at 0 and h, linear integration to 2h, then a kick.
+        h = 1/32
+        stencil = ((.01, 2), (.02, -1))
+        panels = [(a, 2-j*h) for a in (2., 1., .5) for j in range(32)]
+        for variance in (1., 4., 1e5):
+            def run(pulse, local):
+                state, index, trace = .41, 0, []
+                for step, (a, s) in enumerate(panels):
+                    def velocity(y, v):
+                        nonlocal index
+                        result = 0.
+                        for r, weight in stencil:
+                            t = a*(v+r*r/2)
+                            probe = y+r*(.25+sin(step))*(1 if local else sqrt(a))
+                            trace.append(probe*sqrt(a if local else 1)/sqrt(variance+2*t))
+                            e = int(index == pulse)
+                            if local:
+                                value = -probe/(variance/a+2*v+r*r)+e/sqrt(2*v+r*r)
+                            else:
+                                reply = -sqrt(2*t)*probe/(variance+2*t)+e
+                                value = a*reply/sqrt(2*t)
+                            result += weight*value
+                            index += 1
+                        return result
+                    start = state/sqrt(a) if local else state
+                    mid = start + h*velocity(start, s)
+                    mean = start + 2*h*velocity(mid, s-h)
+                    state = mean*(sqrt(a) if local else 1)+sqrt(2*h*a)*cos(step)
+                return trace+[state/sqrt(variance)]
+            base, reference = run(-1, False), run(-1, True)
+            for index in (0, 1, 3, 125, 127, 128, 219, 254, 255, 256, 383):
+                physical, local = run(index, False), run(index, True)
+                for j, (y, z) in enumerate(zip(physical, local)):
+                    near(y, z)
+                    near(y-base[j], z-reference[j])
+                    require(abs(y-base[j]) <= 1)
+                    if j <= index:
+                        require(y == base[j])
+            require(abs(run(383, True)[-1]-reference[-1]) > 1e-8)
+
+    def fixed_scale():
+        # The forcing of one residual passes through one difference quotient.
+        # Compare the affine recurrence with direct coefficient convolution.
+        for D in (F(1, 10), F(1), F(32)):
+            s, T = F(3, 2), F(1, 32)
+            g = 1/(D+2*s)
+            for alpha in (F(1, 4), F(1, 64), F(1, 1024)):
+                x = F(9, 5)
+                for v in (F(0), F(-5, 8), F(16)):
+                    for e, f in ((0, 0), (1, 0), (0, 1)):
+                        a = -g*(x+alpha*v)+e
+                        b = -g*x+f
+                        require(-(a-b)/alpha == g*v+(f-e)/alpha)
+                for pulse in (None, 1, 6, 10):
+                    B = [F(1, 3), -F(2, 5), F(1, 7), F(4, 9)] + [F(0)]*12
+                    u, w = [B[0]], [B[0]]
+                    # In the convolution equation the unscaled impulse r_j
+                    # satisfies r_j-2*T*g*r_{j-1}=T*error_j in the derivative.
+                    residual = F(0)
+                    for j in range(1, 16):
+                        direction = (2*j-3)*u[-1]-2*(j-1)*B[j-1]
+                        err = F(int(j == pulse))/alpha
+                        u.append(B[j]+T*(g*direction+err)/j)
+                        residual = 2*T*g*residual + T*err
+                        integral = sum(-g*(2*T*g)**(j-1-i)*w[i]
+                                       for i in range(j))
+                        w.append(B[j]+(T*integral+residual)/j)
+                    require(u == w)
+                # One correction on the proxy with a constant predictor.
+                # Compare its endpoint with the exact square root.
+                h = float(T)
+                gg = float(g)
+                rhs = [0.]+[-h*gg*(2*h*gg)**j/(j+1) for j in range(8)]+[0.]*16
+                z = [0.]
+                for j in range(1, len(rhs)):
+                    z.append(rhs[j]+h*gg*((2*j-3)*z[-1]-2*(j-1)*rhs[j-1])/j)
+                near(1+fsum(z), sqrt(1-2*h*gg), 2e-14)
+
+    def implicit_sweep():
+        # Integrated cardinal polynomials of the two-point Gauss rule.
+        for h in (1/8, 1/16, 1/32):
+            a, b = h*(.5-1/sqrt(12)), h*(.5+1/sqrt(12))
+
+            def quadrature(t):
+                return ((t*t/2-b*t)/(a-b), (t*t/2-a*t)/(b-a))
+
+            for i in range(101):
+                t = h*i/100
+                w, z = quadrature(t)
+                near(w+z, t)
+                near(a*w+b*z, t*t/2)
+                require(abs(w)+abs(z) <= h+1e-14)
+            for w in quadrature(h):
+                near(w, h/2)
+            for scale in (0., .5, 100.):
+                s = 1.5
+                target = sqrt((scale+2*(s-h))/(scale+2*s))
+                y = [1., 1.]
+                last = None
+                for _ in range(14):
+                    v = [-x/(scale+2*(s-u)) for u, x in zip((a, b), y)]
+
+                    def update(t):
+                        return 1+sum(w*value for w, value in zip(quadrature(t), v))
+
+                    endpoint = update(h)
+                    new = [update(t) for t in (a, b)]
+                    diff = max(abs(x-z) for x, z in zip(y, new))
+                    if last is not None:
+                        require(diff <= h*last+1e-15)
+                    last, y = diff, new
+                near(endpoint, target, 1e-3*h**5)
+                require(abs(endpoint) <= 1+2*h*h)
+
+    tests = (odd_moments, cosine_test, panel_transfer, fixed_scale, implicit_sweep)
+    for test in tests:
+        before = _checked
+        test()
+        if _checked <= before:
+            raise AssertionError(("empty test", test.__name__))
+        print("ok  %s (%d conditions)" % (test.__name__, _checked-before))
+    return len(tests)
+
+
 def main():
     before = _checked
     total = 0
     for name, run, expected in (("Core", core_checks, 62),
                                 ("Polynomial correction", correction_checks_suite, 20),
-                                ("Precision and curvature", curvature_checks_suite, 18)):
+                                ("Precision and curvature", curvature_checks_suite, 18),
+                                ("Scalar updates and exact scores", scalar_checks_suite, 5)):
         print("\n"+name, flush=True)
         groups = run()
         if groups != expected:
